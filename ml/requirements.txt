@@ -1,0 +1,5 @@
+numpy==1.26.4
+Pillow==10.4.0
+scikit-learn==1.5.2
+tensorflow==2.16.1
+tf_keras==2.16.0

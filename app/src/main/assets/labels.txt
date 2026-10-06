@@ -1,0 +1,8 @@
+Banana_Healthy
+Banana_Sigatoka
+Brinjal_Healthy
+Brinjal_leaf_spot
+Cotton_Bacterial_Blight
+Cotton_Healthy
+Maize_Comman_rust
+Maize_Healthy

@@ -1,0 +1,117 @@
+{
+  "version": 1,
+  "source": "dataset\\raw\\cropimages\\dataset\\train",
+  "featureOrder": [
+    "green",
+    "brown",
+    "yellow",
+    "dark"
+  ],
+  "classCount": 8,
+  "classes": [
+    {
+      "label": "Banana_Healthy",
+      "displayLabel": "Banana Healthy",
+      "cropType": "Banana",
+      "samples": 41,
+      "skipped": 0,
+      "centroid": [
+        0.5098978425211548,
+        7.680282478845196e-05,
+        0.0017693815331010455,
+        0.4878991802513688
+      ]
+    },
+    {
+      "label": "Banana_Sigatoka",
+      "displayLabel": "Banana Sigatoka",
+      "cropType": "Banana",
+      "samples": 40,
+      "skipped": 0,
+      "centroid": [
+        0.0031788105867346936,
+        0.10119678730867347,
+        0.3380565409757653,
+        0.5139155173788266
+      ]
+    },
+    {
+      "label": "Brinjal_Healthy",
+      "displayLabel": "Brinjal Healthy",
+      "cropType": "Brinjal",
+      "samples": 40,
+      "skipped": 0,
+      "centroid": [
+        0.726155931122449,
+        0.01198830117984694,
+        0.09226223692602041,
+        0.002106086575255102
+      ]
+    },
+    {
+      "label": "Brinjal_leaf_spot",
+      "displayLabel": "Brinjal Leaf Spot",
+      "cropType": "Brinjal",
+      "samples": 40,
+      "skipped": 0,
+      "centroid": [
+        0.687654954559949,
+        0.01052196269132653,
+        0.2859350087691327,
+        0.0029456313775510206
+      ]
+    },
+    {
+      "label": "Cotton_Bacterial_Blight",
+      "displayLabel": "Cotton Bacterial Blight",
+      "cropType": "Cotton",
+      "samples": 34,
+      "skipped": 0,
+      "centroid": [
+        0.6695936186974789,
+        0.06272860706782712,
+        0.17728595344387754,
+        0.0021371829981992794
+      ]
+    },
+    {
+      "label": "Cotton_Healthy",
+      "displayLabel": "Cotton Healthy",
+      "cropType": "Cotton",
+      "samples": 41,
+      "skipped": 0,
+      "centroid": [
+        0.6696341074539571,
+        0.13811626975485317,
+        0.06897720025510205,
+        0.006909337667994026
+      ]
+    },
+    {
+      "label": "Maize_Comman_rust",
+      "displayLabel": "Maize Comman Rust",
+      "cropType": "Maize",
+      "samples": 40,
+      "skipped": 0,
+      "centroid": [
+        0.2419353874362245,
+        0.056380042251275506,
+        0.2062519929846939,
+        0.30901128029336733
+      ]
+    },
+    {
+      "label": "Maize_Healthy",
+      "displayLabel": "Maize Healthy",
+      "cropType": "Maize",
+      "samples": 40,
+      "skipped": 0,
+      "centroid": [
+        0.7800417530293368,
+        0.0001868423150510204,
+        0.0009058115433673468,
+        0.010925043845663266
+      ]
+    }
+  ]
+}

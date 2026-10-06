@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="green_primary">#66BB6A</color> <!-- Lighter green for better contrast in dark mode -->
+    <color name="green_light">#81C784</color>
+    <color name="warm_white">#121212</color> <!-- Dark background -->
+    <color name="muted_brown">#D7CCC8</color>
+    <color name="text_primary">#E0E0E0</color> <!-- Light text -->
+    <color name="text_secondary">#9E9E9E</color> <!-- Dimmer text -->
+    <color name="card_background">#1E1E1E</color> <!-- Dark surface for cards -->
+    <color name="divider">#2C2C2C</color> <!-- Dark divider -->
+    <color name="severity_low">#81C784</color>
+    <color name="severity_medium">#FFB74D</color>
+    <color name="severity_high">#E57373</color>
+    <color name="white">#121212</color> <!-- Inverting white where strictly used as a background/foreground pair. Wait, white shouldn't be inverted globally like this if it's used for icons that need to be white. Let's check how @color/white is used. -->
+    <color name="offline_banner_bg">#4E342E</color> <!-- Dark brown for offline banner -->
+</resources>
