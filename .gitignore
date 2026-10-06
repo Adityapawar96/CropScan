@@ -1,25 +1,33 @@
 *.iml
-.gradle
+.gradle/
 /local.properties
 /.idea/caches
 /.idea/libraries
 /.idea/modules.xml
 /.idea/workspace.xml
 /.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
 .DS_Store
 /build
 /captures
 .externalNativeBuild
 .cxx
-local.properties
+*.aab
+*.apk
+output-metadata.json
+*.hprof
+
+# Local configuration and credentials
 app/google-services.json
+google-services.json
+*.jks
+*.keystore
 
 # Python environments and caches
 .venv/
 .venv311/
 __pycache__/
 *.py[cod]
+*.log
 
 # Local datasets and generated ML training outputs
 /dataset/
