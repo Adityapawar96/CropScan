@@ -1,43 +1,11 @@
-<resources xmlns:tools="http://schemas.android.com/tools">
-    <style name="Base.Theme.CropScan" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/green_primary</item>
-        <item name="colorOnPrimary">@color/white</item>
-        <item name="colorSecondary">@color/green_light</item>
-        <item name="colorSurface">@color/warm_white</item>
-        <item name="android:statusBarColor">@color/warm_white</item>
+<resources>
+    <style name="Theme.CropScan" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/warm_white</item>
-        <item name="android:textColorPrimary">@color/text_primary</item>
-        <item name="android:textColorSecondary">@color/text_secondary</item>
-        <item name="shapeAppearanceSmallComponent">@style/Shape.CropScan.Small</item>
-        <item name="shapeAppearanceMediumComponent">@style/Shape.CropScan.Medium</item>
-        <item name="shapeAppearanceLargeComponent">@style/Shape.CropScan.Large</item>
-        <item name="snackbarStyle">@style/Widget.CropScan.Snackbar</item>
-        <item name="android:windowAnimationStyle">@style/Animation.CropScan.Activity</item>
     </style>
 
-    <style name="Theme.CropScan" parent="Base.Theme.CropScan" />
-
-    <style name="Shape.CropScan.Small" parent="ShapeAppearance.Material3.SmallComponent">
-        <item name="cornerSize">20dp</item>
-    </style>
-
-    <style name="Shape.CropScan.Medium" parent="ShapeAppearance.Material3.MediumComponent">
-        <item name="cornerSize">24dp</item>
-    </style>
-
-    <style name="Shape.CropScan.Large" parent="ShapeAppearance.Material3.LargeComponent">
-        <item name="cornerSize">32dp</item>
-    </style>
-
-    <style name="Widget.CropScan.Snackbar" parent="Widget.Material3.Snackbar">
-        <item name="backgroundTint">@color/muted_brown</item>
-        <item name="actionTextColorAlpha">1</item>
-    </style>
-
-    <style name="Animation.CropScan.Activity" parent="@android:style/Animation.Activity">
-        <item name="android:activityOpenEnterAnimation">@anim/nav_fade_in</item>
-        <item name="android:activityOpenExitAnimation">@anim/nav_fade_out</item>
-        <item name="android:activityCloseEnterAnimation">@anim/nav_fade_in</item>
-        <item name="android:activityCloseExitAnimation">@anim/nav_fade_out</item>
+    <style name="Theme.CropScan.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/warm_white</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_empty</item>
+        <item name="postSplashScreenTheme">@style/Theme.CropScan</item>
     </style>
 </resources>
