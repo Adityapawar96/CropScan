@@ -1,6 +1,9 @@
 package com.example.cropscan.ui.components
 
 import android.content.res.Configuration
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -33,7 +36,9 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,6 +71,28 @@ import com.example.cropscan.ui.theme.CropScanTheme
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.sin
+
+/**
+ * CompositionLocals for lightweight shared-element transitions between list cards and ResultScreen.
+ */
+@OptIn(ExperimentalSharedTransitionApi::class)
+val LocalSharedTransitionScope = compositionLocalOf<SharedTransitionScope?> { null }
+val LocalAnimatedVisibilityScope = compositionLocalOf<AnimatedVisibilityScope?> { null }
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+fun Modifier.cropSharedElement(key: Any): Modifier {
+    val reduceMotion = CropScanTheme.reduceMotion
+    if (reduceMotion) return this
+    val sharedScope = LocalSharedTransitionScope.current ?: return this
+    val animatedScope = LocalAnimatedVisibilityScope.current ?: return this
+    return with(sharedScope) {
+        this@cropSharedElement.sharedElement(
+            sharedContentState = rememberSharedContentState(key = key),
+            animatedVisibilityScope = animatedScope
+        )
+    }
+}
 
 /**
  * Applies a subtle 60fps press-scale micro-interaction without Modifier.composed overhead.
@@ -334,9 +361,8 @@ fun HealthBreakdownChart(
     val diseaseColor = extended.severityHigh
 
     Card(
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         modifier = modifier
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {
@@ -525,6 +551,121 @@ fun ScanViewfinderOverlay(
             end = Offset(w - 16.dp.toPx(), y),
             strokeWidth = 2.5.dp.toPx(),
             cap = StrokeCap.Round
+        )
+    }
+}
+
+/**
+ * Metrolist-inspired determinate wiggly progress bar drawn in Canvas draw phase:
+ * active sinusoidal wave up to a circular thumb dot, followed by a straight rounded track.
+ */
+@Composable
+fun WigglyProgressBar(
+    progress: Float,
+    modifier: Modifier = Modifier,
+    activeColor: Color = MaterialTheme.colorScheme.primary,
+    trackColor: Color = MaterialTheme.colorScheme.surfaceVariant,
+    height: Dp = 24.dp,
+    waveAmplitude: Dp = 3.5.dp,
+    waveLength: Dp = 24.dp,
+    strokeWidth: Dp = 3.5.dp,
+    thumbRadius: Dp = 5.5.dp,
+    animated: Boolean = true
+) {
+    val reduceMotion = CropScanTheme.reduceMotion
+    val clamped = progress.coerceIn(0f, 1f)
+
+    val animatedProgress by animateFloatAsState(
+        targetValue = clamped,
+        animationSpec = if (reduceMotion) tween(0) else tween(750, easing = FastOutSlowInEasing),
+        label = "wiggly_progress"
+    )
+
+    val phaseState = if (!animated || reduceMotion || clamped <= 0.01f) {
+        remember { mutableStateOf(0f) }
+    } else {
+        val transition = rememberInfiniteTransition(label = "wiggly_bar_phase")
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2f * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1200, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "wiggly_bar_phase_val"
+        )
+    }
+
+    val ampFactor = if (animated && !reduceMotion && animatedProgress > 0.02f) 1f else 0f
+
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+    ) {
+        val w = size.width
+        val h = size.height
+        if (w <= 0f || h <= 0f) return@Canvas
+
+        val centerY = h / 2f
+        val thumbR = thumbRadius.toPx()
+        val strokePx = strokeWidth.toPx()
+        val usableStart = thumbR
+        val usableEnd = (w - thumbR).coerceAtLeast(usableStart)
+        val thumbX = usableStart + (usableEnd - usableStart) * animatedProgress
+
+        // Inactive straight track from thumb to right edge
+        val inactiveStart = (thumbX + thumbR + 2.dp.toPx()).coerceAtMost(usableEnd)
+        if (inactiveStart < usableEnd) {
+            drawLine(
+                color = trackColor,
+                start = Offset(inactiveStart, centerY),
+                end = Offset(usableEnd, centerY),
+                strokeWidth = strokePx * 0.85f,
+                cap = StrokeCap.Round
+            )
+            // Subtle end dot matching Metrolist slider aesthetic
+            drawCircle(
+                color = activeColor.copy(alpha = 0.7f),
+                radius = strokePx * 0.45f,
+                center = Offset(usableEnd, centerY)
+            )
+        }
+
+        // Active sinusoidal wave from start to thumb
+        if (thumbX > usableStart + 1f) {
+            val maxAmp = (h / 2f - strokePx).coerceAtLeast(0f)
+            val amp = waveAmplitude.toPx().coerceAtMost(maxAmp) * ampFactor
+            val wavelengthPx = waveLength.toPx().coerceAtLeast(16f)
+            val freq = (2f * PI / wavelengthPx).toFloat()
+            val phase = phaseState.value
+            val span = (thumbX - usableStart).coerceAtLeast(1f)
+
+            val path = Path()
+            val step = 3f
+            var x = usableStart
+            while (x <= thumbX) {
+                val t = (x - usableStart) / span
+                // Smoothly taper wave right at start and thumb so it joins cleanly
+                val taper = (sin(t * PI).toFloat() * 1.4f).coerceIn(0f, 1f)
+                val y = centerY + sin((x - usableStart) * freq - phase) * amp * taper
+                if (x == usableStart) path.moveTo(x, y) else path.lineTo(x, y)
+                x += step
+            }
+            path.lineTo(thumbX, centerY)
+
+            drawPath(
+                path = path,
+                color = activeColor,
+                style = Stroke(width = strokePx, cap = StrokeCap.Round)
+            )
+        }
+
+        // Circular thumb dot
+        drawCircle(
+            color = activeColor,
+            radius = thumbR,
+            center = Offset(thumbX, centerY)
         )
     }
 }

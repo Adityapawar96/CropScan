@@ -30,13 +30,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -323,28 +324,40 @@ fun ScanScreen(
                     .padding(bottom = CropScanSpacing.xl),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(
-                    text = stringResource(R.string.center_leaf_prompt),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White
-                )
+                Surface(
+                    shape = CircleShape,
+                    color = Color.Black.copy(alpha = 0.45f)
+                ) {
+                    Text(
+                        text = stringResource(R.string.center_leaf_prompt),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White,
+                        modifier = Modifier.padding(horizontal = CropScanSpacing.lg, vertical = 8.dp)
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(CropScanSpacing.lg))
 
                 Box(modifier = Modifier.fillMaxWidth()) {
-                    IconButton(
+                    val galleryInteraction = remember { MutableInteractionSource() }
+                    Surface(
                         onClick = onGalleryClick,
+                        interactionSource = galleryInteraction,
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color.White.copy(alpha = 0.16f),
                         modifier = Modifier
                             .align(Alignment.CenterStart)
-                            .padding(start = 40.dp)
+                            .padding(start = 36.dp)
                             .size(56.dp)
-                            .pressScale()
+                            .pressScale(interactionSource = galleryInteraction)
                     ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.ic_gallery_32),
-                            contentDescription = stringResource(R.string.pick_from_gallery),
-                            modifier = Modifier.size(32.dp)
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_gallery_32),
+                                contentDescription = stringResource(R.string.pick_from_gallery),
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
                     }
 
                     Box(

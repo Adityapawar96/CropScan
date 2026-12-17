@@ -9,9 +9,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -30,7 +29,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Refresh
@@ -43,6 +44,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -52,13 +54,13 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
@@ -85,7 +87,9 @@ import com.example.cropscan.ui.components.GeminiChatbotLogo
 import com.example.cropscan.ui.components.GeminiScanBadge
 import com.example.cropscan.ui.components.HealthBreakdownChart
 import com.example.cropscan.ui.components.OfflineBanner
+import com.example.cropscan.ui.components.ProfileAvatar
 import com.example.cropscan.ui.components.WeatherShimmerPlaceholder
+import com.example.cropscan.ui.components.cropSharedElement
 import com.example.cropscan.ui.components.localizedPlantName
 import com.example.cropscan.ui.components.pressScale
 import com.example.cropscan.ui.components.weatherIconRes
@@ -99,10 +103,15 @@ fun HomeRoute(
     onOpenEncyclopedia: (String) -> Unit,
     onOpenRecentScan: (ScanRecord) -> Unit,
     onOpenGeminiChat: () -> Unit,
+    onOpenProfile: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = koinViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) {
+        viewModel.refreshUserGreeting()
+    }
 
     val locationLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -139,6 +148,7 @@ fun HomeRoute(
             )
         },
         onOpenGeminiChat = onOpenGeminiChat,
+        onOpenProfile = onOpenProfile,
         modifier = modifier
     )
 }
@@ -154,12 +164,15 @@ fun HomeScreen(
     onRefreshWeather: () -> Unit,
     onRequestLocation: () -> Unit,
     onOpenGeminiChat: () -> Unit,
+    onOpenProfile: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val extended = CropScanTheme.extendedColors
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val pullToRefreshState = rememberPullToRefreshState()
-    val plantRows = remember(uiState.plants) { uiState.plants.chunked(2) }
+    val plantRows by remember(uiState.plants) {
+        derivedStateOf { uiState.plants.chunked(2) }
+    }
     val fabInteraction = remember { MutableInteractionSource() }
 
     Scaffold(
@@ -171,29 +184,20 @@ fun HomeScreen(
             FloatingActionButton(
                 onClick = onOpenGeminiChat,
                 interactionSource = fabInteraction,
-                shape = CircleShape,
-                containerColor = Color(0xFFE2711D),
-                contentColor = Color.White,
-                elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp),
-                modifier = Modifier.pressScale(interactionSource = fabInteraction)
+                shape = RoundedCornerShape(20.dp),
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 4.dp),
+                modifier = Modifier
+                    .size(66.dp)
+                    .pressScale(interactionSource = fabInteraction)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(56.dp)
-                        .background(
-                            brush = Brush.linearGradient(
-                                colors = listOf(Color(0xFFF39C12), Color(0xFFD95F18))
-                            ),
-                            shape = CircleShape
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    GeminiChatbotLogo(
-                        size = 30.dp,
-                        primaryTint = Color.White,
-                        accentTint = Color(0xFFFFF3E0)
-                    )
-                }
+                GeminiChatbotLogo(
+                    size = 38.dp,
+                    primaryTint = MaterialTheme.colorScheme.onPrimary,
+                    accentTint = MaterialTheme.colorScheme.onPrimary,
+                    showBubble = false
+                )
             }
         },
         topBar = {
@@ -206,10 +210,26 @@ fun HomeScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                 },
+                actions = {
+                    Box(
+                        modifier = Modifier
+                            .padding(end = CropScanSpacing.sm)
+                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                            .clip(CircleShape)
+                            .clickable(onClick = onOpenProfile),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ProfileAvatar(
+                            imageModel = uiState.photoUrl,
+                            contentDescription = uiState.userName,
+                            size = 40.dp
+                        )
+                    }
+                },
                 scrollBehavior = scrollBehavior,
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surface
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
                 )
             )
         }
@@ -223,7 +243,7 @@ fun HomeScreen(
                     PullToRefreshDefaults.Indicator(
                         state = pullToRefreshState,
                         isRefreshing = uiState.isRefreshing,
-                        containerColor = MaterialTheme.colorScheme.surface,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.align(Alignment.TopCenter)
                     )
@@ -239,8 +259,8 @@ fun HomeScreen(
                 contentPadding = PaddingValues(
                     start = CropScanSpacing.lg,
                     end = CropScanSpacing.lg,
-                    top = CropScanSpacing.sm,
-                    bottom = 84.dp
+                    top = CropScanSpacing.xs,
+                    bottom = 96.dp
                 ),
                 verticalArrangement = Arrangement.spacedBy(CropScanSpacing.md)
             ) {
@@ -253,30 +273,45 @@ fun HomeScreen(
                     Card(
                         onClick = onScanBannerClick,
                         interactionSource = bannerInteraction,
-                        shape = MaterialTheme.shapes.medium,
+                        shape = MaterialTheme.shapes.large,
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary
                         ),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .pressScale(interactionSource = bannerInteraction)
                     ) {
                         Row(
-                            modifier = Modifier.padding(CropScanSpacing.lg),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = CropScanSpacing.lg, vertical = 18.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.CameraAlt,
-                                contentDescription = null,
-                                modifier = Modifier.size(30.dp)
-                            )
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.16f),
+                                modifier = Modifier.size(44.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.CameraAlt,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onPrimary,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+                            }
                             Spacer(modifier = Modifier.width(CropScanSpacing.md))
                             Text(
                                 text = stringResource(R.string.featured_banner),
                                 style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = null
                             )
                         }
                     }
@@ -299,21 +334,21 @@ fun HomeScreen(
                             label = stringResource(R.string.total_scans),
                             value = uiState.stats.totalScans.toString(),
                             valueColor = MaterialTheme.colorScheme.primary,
-                            elevated = true,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
                             modifier = Modifier.weight(1f)
                         )
                         StatTile(
                             label = stringResource(R.string.diseases_found),
                             value = uiState.stats.diseasesFound.toString(),
                             valueColor = extended.severityHigh,
-                            elevated = false,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                             modifier = Modifier.weight(1f)
                         )
                         StatTile(
                             label = stringResource(R.string.crops_healthy),
                             value = uiState.stats.healthyCount.toString(),
                             valueColor = extended.severityLow,
-                            elevated = false,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -328,7 +363,7 @@ fun HomeScreen(
                         Text(
                             text = stringResource(R.string.recent_scans),
                             style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onBackground,
+                            color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier
                                 .padding(top = CropScanSpacing.sm)
                                 .semantics { heading() }
@@ -357,7 +392,7 @@ fun HomeScreen(
                     Text(
                         text = stringResource(R.string.plant_library),
                         style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onBackground,
+                        color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
                             .padding(top = CropScanSpacing.sm)
                             .semantics { heading() }
@@ -399,9 +434,8 @@ private fun WeatherInsightsCard(
     val reduceMotion = CropScanTheme.reduceMotion
 
     Card(
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(CropScanSpacing.lg)) {
@@ -415,17 +449,17 @@ private fun WeatherInsightsCard(
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary
                 )
-                IconButton(onClick = onRefresh, modifier = Modifier.size(32.dp)) {
+                IconButton(onClick = onRefresh) {
                     Icon(
                         imageVector = Icons.Rounded.Refresh,
                         contentDescription = "Refresh weather",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(CropScanSpacing.sm))
+            Spacer(modifier = Modifier.height(CropScanSpacing.xs))
 
             AnimatedContent(
                 targetState = weatherState,
@@ -535,16 +569,14 @@ private fun StatTile(
     label: String,
     value: String,
     valueColor: Color,
-    elevated: Boolean,
+    containerColor: Color,
     modifier: Modifier = Modifier
 ) {
     Card(
-        shape = MaterialTheme.shapes.small,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (elevated) 4.dp else 2.dp),
-        border = if (elevated) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = containerColor),
         modifier = modifier
-            .height(96.dp)
+            .height(92.dp)
             .semantics(mergeDescendants = true) {}
     ) {
         Column(
@@ -589,11 +621,10 @@ private fun RecentScanCard(
     }
 
     Card(
-        shape = MaterialTheme.shapes.small,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         modifier = modifier
-            .width(210.dp)
+            .width(196.dp)
             .pressScale(interactionSource = interactionSource)
             .clickable(
                 interactionSource = interactionSource,
@@ -610,8 +641,9 @@ private fun RecentScanCard(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(84.dp)
-                    .clip(MaterialTheme.shapes.extraSmall)
+                    .height(104.dp)
+                    .cropSharedElement("scan_image_${scan.id}")
+                    .clip(MaterialTheme.shapes.small)
             )
             Spacer(modifier = Modifier.height(CropScanSpacing.sm))
             Text(
@@ -654,27 +686,33 @@ private fun PlantGridTile(
     Card(
         onClick = onClick,
         interactionSource = interactionSource,
-        shape = MaterialTheme.shapes.small,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         modifier = modifier
             .fillMaxWidth()
-            .height(140.dp)
+            .height(136.dp)
             .pressScale(interactionSource = interactionSource)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(CropScanSpacing.lg),
+                .padding(CropScanSpacing.md),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Image(
-                painter = painterResource(id = plant.iconRes),
-                contentDescription = plant.name,
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
                 modifier = Modifier.size(64.dp)
-            )
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Image(
+                        painter = painterResource(id = plant.iconRes),
+                        contentDescription = plant.name,
+                        modifier = Modifier.size(40.dp)
+                    )
+                }
+            }
             Spacer(modifier = Modifier.height(CropScanSpacing.sm))
             Text(
                 text = localizedPlantName(plant.name),

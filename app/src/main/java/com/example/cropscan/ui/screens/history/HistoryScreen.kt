@@ -6,7 +6,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -23,17 +22,25 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.MediumTopAppBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -42,7 +49,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
@@ -51,9 +58,13 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,14 +89,22 @@ import com.airbnb.lottie.compose.LottieConstants
 import com.airbnb.lottie.compose.rememberLottieComposition
 import com.example.cropscan.R
 import com.example.cropscan.data.local.ScanRecord
+import com.example.cropscan.ui.components.CropScanSearchPill
+import com.example.cropscan.ui.components.EmptyStateView
 import com.example.cropscan.ui.components.GeminiScanBadge
 import com.example.cropscan.ui.components.HistoryShimmerList
+import com.example.cropscan.ui.components.cropSharedElement
 import com.example.cropscan.ui.components.pressScale
 import com.example.cropscan.ui.theme.CropScanSpacing
 import com.example.cropscan.ui.theme.CropScanTheme
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import kotlin.math.roundToInt
+
+private enum class HistoryFilter {
+    ALL,
+    GEMINI_AI
+}
 
 @Composable
 fun HistoryRoute(
@@ -158,8 +177,29 @@ fun HistoryScreen(
         LottieCompositionSpec.RawRes(R.raw.empty_history)
     )
     val reduceMotion = CropScanTheme.reduceMotion
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val pullToRefreshState = rememberPullToRefreshState()
+
+    var query by rememberSaveable { mutableStateOf("") }
+    var filter by rememberSaveable { mutableStateOf(HistoryFilter.ALL) }
+    var showClearDialog by rememberSaveable { mutableStateOf(false) }
+
+    val filteredRecords by remember(uiState.records, query, filter) {
+        derivedStateOf {
+            val q = query.trim()
+            uiState.records.filter { record ->
+                val matchesFilter = when (filter) {
+                    HistoryFilter.ALL -> true
+                    HistoryFilter.GEMINI_AI -> record.source == ScanRecord.SOURCE_GEMINI
+                }
+                val matchesQuery = q.isEmpty() ||
+                    record.diseaseName.contains(q, ignoreCase = true) ||
+                    record.cropType.contains(q, ignoreCase = true) ||
+                    record.date.contains(q, ignoreCase = true)
+                matchesFilter && matchesQuery
+            }
+        }
+    }
 
     Scaffold(
         modifier = modifier
@@ -168,28 +208,28 @@ fun HistoryScreen(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
-            TopAppBar(
+            MediumTopAppBar(
                 title = {
                     Text(
                         text = stringResource(R.string.history),
-                        style = MaterialTheme.typography.headlineSmall
+                        style = MaterialTheme.typography.headlineMedium
                     )
                 },
                 actions = {
                     if (uiState.records.isNotEmpty()) {
-                        OutlinedButton(
-                            onClick = onClearHistory,
-                            shape = MaterialTheme.shapes.small,
-                            modifier = Modifier.padding(end = CropScanSpacing.md)
-                        ) {
-                            Text(stringResource(R.string.clear_history))
+                        IconButton(onClick = { showClearDialog = true }) {
+                            Icon(
+                                imageVector = Icons.Rounded.DeleteSweep,
+                                contentDescription = stringResource(R.string.clear_history),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 },
                 scrollBehavior = scrollBehavior,
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surface
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
                 )
             )
         }
@@ -203,7 +243,7 @@ fun HistoryScreen(
                     PullToRefreshDefaults.Indicator(
                         state = pullToRefreshState,
                         isRefreshing = uiState.isRefreshing,
-                        containerColor = MaterialTheme.colorScheme.surface,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.align(Alignment.TopCenter)
                     )
@@ -214,116 +254,214 @@ fun HistoryScreen(
                 .padding(innerPadding)
                 .clipToBounds()
         ) {
-            val contentState = when {
-                uiState.isLoading -> "loading"
-                uiState.records.isEmpty() -> "empty"
-                else -> "list"
-            }
-
-            AnimatedContent(
-                targetState = contentState,
-                transitionSpec = {
-                    val dur = if (reduceMotion) 0 else 250
-                    fadeIn(tween(dur)) togetherWith fadeOut(tween(dur))
-                },
-                label = "history_state"
-            ) { mode ->
-                when (mode) {
-                    "loading" -> HistoryShimmerList()
-
-                    "empty" -> Column(
+            Column(modifier = Modifier.fillMaxSize()) {
+                if (!uiState.isLoading && uiState.records.isNotEmpty()) {
+                    Column(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
-                            .padding(CropScanSpacing.xl),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
+                            .fillMaxWidth()
+                            .padding(horizontal = CropScanSpacing.lg)
+                            .padding(bottom = CropScanSpacing.sm),
+                        verticalArrangement = Arrangement.spacedBy(CropScanSpacing.sm)
                     ) {
-                        LottieAnimation(
-                            composition = composition,
-                            iterations = if (reduceMotion) 1 else LottieConstants.IterateForever,
-                            isPlaying = !reduceMotion,
-                            modifier = Modifier.size(200.dp)
+                        CropScanSearchPill(
+                            query = query,
+                            onQueryChange = { query = it },
+                            placeholder = stringResource(R.string.search_history_hint)
                         )
-                        Spacer(modifier = Modifier.height(CropScanSpacing.md))
-                        Text(
-                            text = stringResource(R.string.empty_history_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = stringResource(R.string.empty_history_subtitle),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(CropScanSpacing.sm)) {
+                            item(key = "filter_all") {
+                                FilterChip(
+                                    selected = filter == HistoryFilter.ALL,
+                                    onClick = { filter = HistoryFilter.ALL },
+                                    label = { Text(stringResource(R.string.filter_all)) },
+                                    shape = CircleShape,
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                    ),
+                                    border = null
+                                )
+                            }
+                            item(key = "filter_gemini") {
+                                FilterChip(
+                                    selected = filter == HistoryFilter.GEMINI_AI,
+                                    onClick = {
+                                        filter = if (filter == HistoryFilter.GEMINI_AI) {
+                                            HistoryFilter.ALL
+                                        } else {
+                                            HistoryFilter.GEMINI_AI
+                                        }
+                                    },
+                                    label = { Text(stringResource(R.string.gemini_scan_badge)) },
+                                    shape = CircleShape,
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                    ),
+                                    border = null
+                                )
+                            }
+                        }
                     }
+                }
 
-                    else -> LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(
-                            horizontal = CropScanSpacing.lg,
-                            vertical = CropScanSpacing.sm
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(CropScanSpacing.md)
-                    ) {
-                        items(
-                            items = uiState.records,
-                            key = { it.id },
-                            contentType = { "history_record" }
-                        ) { record ->
-                            val dismissState = rememberSwipeToDismissBoxState()
-                            val currentOnDelete by rememberUpdatedState(onDeleteRecord)
+                val contentState = when {
+                    uiState.isLoading -> "loading"
+                    uiState.records.isEmpty() -> "empty"
+                    filteredRecords.isEmpty() -> "no_match"
+                    else -> "list"
+                }
 
-                            LaunchedEffect(record.id, uiState.undoCount) {
-                                if (dismissState.currentValue != SwipeToDismissBoxValue.Settled) {
-                                    dismissState.snapTo(SwipeToDismissBoxValue.Settled)
+                AnimatedContent(
+                    targetState = contentState,
+                    transitionSpec = {
+                        val dur = if (reduceMotion) 0 else 250
+                        fadeIn(tween(dur)) togetherWith fadeOut(tween(dur))
+                    },
+                    label = "history_state",
+                    modifier = Modifier.weight(1f)
+                ) { mode ->
+                    when (mode) {
+                        "loading" -> HistoryShimmerList()
+
+                        "empty" -> Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(CropScanSpacing.xl),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            LottieAnimation(
+                                composition = composition,
+                                iterations = if (reduceMotion) 1 else LottieConstants.IterateForever,
+                                isPlaying = !reduceMotion,
+                                modifier = Modifier.size(200.dp)
+                            )
+                            Spacer(modifier = Modifier.height(CropScanSpacing.md))
+                            Text(
+                                text = stringResource(R.string.empty_history_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = stringResource(R.string.empty_history_subtitle),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        "no_match" -> Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            EmptyStateView(
+                                icon = Icons.Rounded.SearchOff,
+                                title = stringResource(R.string.no_matching_scans),
+                                subtitle = stringResource(R.string.empty_history_subtitle),
+                                actionLabel = stringResource(R.string.clear_filters),
+                                onActionClick = {
+                                    query = ""
+                                    filter = HistoryFilter.ALL
                                 }
-                                snapshotFlow { dismissState.currentValue }
-                                    .collect { value ->
-                                        if (value == SwipeToDismissBoxValue.StartToEnd ||
-                                            value == SwipeToDismissBoxValue.EndToStart
+                            )
+                        }
+
+                        else -> LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(
+                                horizontal = CropScanSpacing.lg,
+                                vertical = CropScanSpacing.sm
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(CropScanSpacing.md)
+                        ) {
+                            items(
+                                items = filteredRecords,
+                                key = { it.id },
+                                contentType = { "history_record" }
+                            ) { record ->
+                                val dismissState = rememberSwipeToDismissBoxState()
+                                val currentOnDelete by rememberUpdatedState(onDeleteRecord)
+
+                                LaunchedEffect(record.id, uiState.undoCount) {
+                                    if (dismissState.currentValue != SwipeToDismissBoxValue.Settled) {
+                                        dismissState.snapTo(SwipeToDismissBoxValue.Settled)
+                                    }
+                                    snapshotFlow { dismissState.currentValue }
+                                        .collect { value ->
+                                            if (value == SwipeToDismissBoxValue.StartToEnd ||
+                                                value == SwipeToDismissBoxValue.EndToStart
+                                            ) {
+                                                currentOnDelete(record)
+                                            }
+                                        }
+                                }
+
+                                SwipeToDismissBox(
+                                    state = dismissState,
+                                    modifier = Modifier.animateItem(),
+                                    backgroundContent = {
+                                        val alignment = if (dismissState.dismissDirection == SwipeToDismissBoxValue.StartToEnd) {
+                                            Alignment.CenterStart
+                                        } else {
+                                            Alignment.CenterEnd
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .clip(MaterialTheme.shapes.medium)
+                                                .background(MaterialTheme.colorScheme.errorContainer)
+                                                .padding(horizontal = CropScanSpacing.lg),
+                                            contentAlignment = alignment
                                         ) {
-                                            currentOnDelete(record)
+                                            Icon(
+                                                imageVector = Icons.Rounded.Delete,
+                                                contentDescription = stringResource(R.string.deleted),
+                                                tint = MaterialTheme.colorScheme.onErrorContainer
+                                            )
                                         }
                                     }
-                            }
-
-                            SwipeToDismissBox(
-                                state = dismissState,
-                                modifier = Modifier.animateItem(),
-                                backgroundContent = {
-                                    val alignment = if (dismissState.dismissDirection == SwipeToDismissBoxValue.StartToEnd) {
-                                        Alignment.CenterStart
-                                    } else {
-                                        Alignment.CenterEnd
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .clip(MaterialTheme.shapes.medium)
-                                            .background(MaterialTheme.colorScheme.errorContainer)
-                                            .padding(horizontal = CropScanSpacing.lg),
-                                        contentAlignment = alignment
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Delete,
-                                            contentDescription = stringResource(R.string.deleted),
-                                            tint = MaterialTheme.colorScheme.onErrorContainer
-                                        )
-                                    }
+                                ) {
+                                    HistoryScanCard(
+                                        record = record,
+                                        onClick = { onRecordClick(record) }
+                                    )
                                 }
-                            ) {
-                                HistoryScanCard(
-                                    record = record,
-                                    onClick = { onRecordClick(record) }
-                                )
                             }
                         }
                     }
                 }
             }
         }
+    }
+
+    if (showClearDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearDialog = false },
+            title = { Text(stringResource(R.string.clear_history_confirm_title)) },
+            text = { Text(stringResource(R.string.clear_history_confirm_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showClearDialog = false
+                        onClearHistory()
+                    }
+                ) {
+                    Text(
+                        text = stringResource(R.string.clear_history),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
     }
 }
 
@@ -344,9 +482,7 @@ private fun HistoryScanCard(
 
     Card(
         shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         modifier = Modifier
             .fillMaxWidth()
             .pressScale(interactionSource = interactionSource)
@@ -369,6 +505,7 @@ private fun HistoryScanCard(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .size(72.dp)
+                    .cropSharedElement("scan_image_${record.id}")
                     .clip(MaterialTheme.shapes.small)
             )
             Spacer(modifier = Modifier.width(CropScanSpacing.md))

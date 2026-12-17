@@ -9,7 +9,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -32,7 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -40,7 +39,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -64,6 +62,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.cropscan.R
 import com.example.cropscan.data.model.DiseaseInfo
+import com.example.cropscan.ui.components.CropScanSearchPill
+import com.example.cropscan.ui.components.EmptyStateView
 import com.example.cropscan.ui.components.plantIconRes
 import com.example.cropscan.ui.components.pressScale
 import com.example.cropscan.ui.theme.CropScanSpacing
@@ -130,7 +130,7 @@ fun EncyclopediaScreen(
                 scrollBehavior = scrollBehavior,
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surface
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
                 )
             )
         }
@@ -149,35 +149,49 @@ fun EncyclopediaScreen(
 
             Spacer(modifier = Modifier.height(CropScanSpacing.md))
 
-            OutlinedTextField(
-                value = uiState.searchQuery,
-                onValueChange = onSearchQueryChange,
-                placeholder = { Text(stringResource(R.string.search_diseases_hint)) },
-                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                singleLine = true,
-                shape = MaterialTheme.shapes.small,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = CropScanSpacing.lg)
+            CropScanSearchPill(
+                query = uiState.searchQuery,
+                onQueryChange = onSearchQueryChange,
+                placeholder = stringResource(R.string.search_diseases_hint),
+                modifier = Modifier.padding(horizontal = CropScanSpacing.lg)
             )
 
             Spacer(modifier = Modifier.height(CropScanSpacing.sm))
 
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(CropScanSpacing.lg),
-                verticalArrangement = Arrangement.spacedBy(CropScanSpacing.md)
-            ) {
-                items(
-                    items = uiState.diseases,
-                    key = { it.id },
-                    contentType = { "disease" }
-                ) { disease ->
-                    DiseaseCard(
-                        disease = disease,
-                        expanded = disease.id in uiState.expandedIds,
-                        onClick = { onToggleExpanded(disease.id) }
+            if (uiState.diseases.isEmpty()) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    EmptyStateView(
+                        icon = Icons.Rounded.SearchOff,
+                        title = stringResource(R.string.no_matching_diseases),
+                        subtitle = stringResource(R.string.encyclopedia_desc),
+                        actionLabel = if (uiState.searchQuery.isNotEmpty()) {
+                            stringResource(R.string.clear_filters)
+                        } else {
+                            null
+                        },
+                        onActionClick = { onSearchQueryChange("") }
                     )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(CropScanSpacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(CropScanSpacing.md)
+                ) {
+                    items(
+                        items = uiState.diseases,
+                        key = { it.id },
+                        contentType = { "disease" }
+                    ) { disease ->
+                        DiseaseCard(
+                            disease = disease,
+                            expanded = disease.id in uiState.expandedIds,
+                            onClick = { onToggleExpanded(disease.id) }
+                        )
+                    }
                 }
             }
         }
@@ -202,9 +216,7 @@ private fun DiseaseCard(
 
     Card(
         shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         modifier = modifier
             .fillMaxWidth()
             .pressScale(interactionSource = interactionSource)
@@ -277,7 +289,7 @@ private fun DiseaseCard(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(MaterialTheme.shapes.extraSmall)
+                            .clip(MaterialTheme.shapes.small)
                             .background(extended.severityLowContainer)
                             .padding(horizontal = CropScanSpacing.md, vertical = CropScanSpacing.sm)
                     ) {
@@ -310,21 +322,14 @@ private fun EncyclopediaScreenPreview() {
                 plantFilter = "Banana",
                 diseases = listOf(
                     DiseaseInfo(
-                        id = "banana_healthy",
-                        name = "Banana Healthy",
+                        id = "1",
                         cropName = "Banana",
-                        description = "A healthy banana plant with large, vibrant green leaves.",
-                        treatment = "Maintain proper watering, adequate sunlight, and routine fertilization."
-                    ),
-                    DiseaseInfo(
-                        id = "banana_sigatoka",
                         name = "Banana Sigatoka",
-                        cropName = "Banana",
-                        description = "Fungal disease causing yellow or brown spots and streaks on banana leaves.",
-                        treatment = "Apply appropriate fungicides, remove and destroy infected leaves."
+                        description = "Fungal leaf spot disease causing dark streaks that turn necrotic.",
+                        treatment = "Prune heavily infected leaves and improve orchard airflow."
                     )
                 ),
-                expandedIds = setOf("banana_sigatoka")
+                expandedIds = setOf("1")
             ),
             onNavigateBack = {},
             onSearchQueryChange = {},

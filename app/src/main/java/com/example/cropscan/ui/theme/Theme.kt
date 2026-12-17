@@ -4,10 +4,8 @@ import android.os.Build
 import android.provider.Settings
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -17,60 +15,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-
-private val LightColorScheme = lightColorScheme(
-    primary = GreenPrimaryLight,
-    onPrimary = OnGreenPrimaryLight,
-    primaryContainer = GreenPrimaryContainerLight,
-    onPrimaryContainer = OnGreenPrimaryContainerLight,
-    secondary = BotanicalSecondaryLight,
-    onSecondary = OnBotanicalSecondaryLight,
-    secondaryContainer = BotanicalSecondaryContainerLight,
-    onSecondaryContainer = OnBotanicalSecondaryContainerLight,
-    tertiary = EarthTertiaryLight,
-    onTertiary = OnEarthTertiaryLight,
-    tertiaryContainer = EarthTertiaryContainerLight,
-    onTertiaryContainer = OnEarthTertiaryContainerLight,
-    background = BackgroundLight,
-    onBackground = OnBackgroundLight,
-    surface = SurfaceLight,
-    onSurface = OnSurfaceLight,
-    surfaceVariant = SurfaceVariantLight,
-    onSurfaceVariant = OnSurfaceVariantLight,
-    outline = OutlineLight,
-    outlineVariant = OutlineVariantLight,
-    error = ErrorLight,
-    onError = OnErrorLight,
-    errorContainer = ErrorContainerLight,
-    onErrorContainer = OnErrorContainerLight
-)
-
-private val DarkColorScheme = darkColorScheme(
-    primary = GreenPrimaryDark,
-    onPrimary = OnGreenPrimaryDark,
-    primaryContainer = GreenPrimaryContainerDark,
-    onPrimaryContainer = OnGreenPrimaryContainerDark,
-    secondary = BotanicalSecondaryDark,
-    onSecondary = OnBotanicalSecondaryDark,
-    secondaryContainer = BotanicalSecondaryContainerDark,
-    onSecondaryContainer = OnBotanicalSecondaryContainerDark,
-    tertiary = EarthTertiaryDark,
-    onTertiary = OnEarthTertiaryDark,
-    tertiaryContainer = EarthTertiaryContainerDark,
-    onTertiaryContainer = OnEarthTertiaryContainerDark,
-    background = BackgroundDark,
-    onBackground = OnBackgroundDark,
-    surface = SurfaceDark,
-    onSurface = OnSurfaceDark,
-    surfaceVariant = SurfaceVariantDark,
-    onSurfaceVariant = OnSurfaceVariantDark,
-    outline = OutlineDark,
-    outlineVariant = OutlineVariantDark,
-    error = ErrorDark,
-    onError = OnErrorDark,
-    errorContainer = ErrorContainerDark,
-    onErrorContainer = OnErrorContainerDark
-)
+import com.example.cropscan.util.ThemeMode
+import com.example.cropscan.util.ThemePalette
 
 @Immutable
 data class CropScanExtendedColors(
@@ -84,7 +30,8 @@ data class CropScanExtendedColors(
     val severityHighContainer: Color,
     val onSeverityHighContainer: Color,
     val offlineBannerBg: Color,
-    val offlineBannerText: Color
+    val offlineBannerText: Color,
+    val isPureBlack: Boolean = false
 )
 
 private val LightExtendedColors = CropScanExtendedColors(
@@ -98,7 +45,8 @@ private val LightExtendedColors = CropScanExtendedColors(
     severityHighContainer = SeverityHighContainerLight,
     onSeverityHighContainer = OnSeverityHighContainerLight,
     offlineBannerBg = OfflineBannerBgLight,
-    offlineBannerText = OfflineBannerTextLight
+    offlineBannerText = OfflineBannerTextLight,
+    isPureBlack = false
 )
 
 private val DarkExtendedColors = CropScanExtendedColors(
@@ -112,7 +60,8 @@ private val DarkExtendedColors = CropScanExtendedColors(
     severityHighContainer = SeverityHighContainerDark,
     onSeverityHighContainer = OnSeverityHighContainerDark,
     offlineBannerBg = OfflineBannerBgDark,
-    offlineBannerText = OfflineBannerTextDark
+    offlineBannerText = OfflineBannerTextDark,
+    isPureBlack = false
 )
 
 @Immutable
@@ -142,20 +91,30 @@ object CropScanTheme {
 
 @Composable
 fun CropScanTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    palette: ThemePalette = ThemePalette.BOTANICAL,
     dynamicColor: Boolean = false,
+    darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
+    val isDark = when (themeMode) {
+        ThemeMode.SYSTEM -> darkTheme
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK, ThemeMode.BLACK -> true
+    }
+    val isPureBlack = themeMode == ThemeMode.BLACK
+
     val context = LocalContext.current
-    val colorScheme = when {
+    val baseScheme = when {
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+            if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
+        else -> presetColorScheme(palette = palette, dark = isDark)
     }
 
-    val extendedColors = if (darkTheme) DarkExtendedColors else LightExtendedColors
+    val colorScheme = if (isPureBlack) baseScheme.toAmoledBlack() else baseScheme
+    val extendedColors = (if (isDark) DarkExtendedColors else LightExtendedColors)
+        .copy(isPureBlack = isPureBlack)
 
     val reduceMotion = remember(context) {
         val scale = runCatching {

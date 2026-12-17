@@ -1,6 +1,8 @@
 package com.example.cropscan.ui.navigation
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -24,6 +27,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.example.cropscan.ui.components.CropScanBottomBar
+import com.example.cropscan.ui.components.LocalAnimatedVisibilityScope
+import com.example.cropscan.ui.components.LocalSharedTransitionScope
 import com.example.cropscan.ui.screens.auth.ForgotPasswordRoute
 import com.example.cropscan.ui.screens.auth.LoginRoute
 import com.example.cropscan.ui.screens.auth.RegisterRoute
@@ -38,6 +43,7 @@ import com.example.cropscan.ui.screens.scan.ScanRoute
 import com.example.cropscan.ui.screens.splash.SplashRoute
 import com.example.cropscan.ui.theme.CropScanTheme
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun CropScanNavGraph(
     modifier: Modifier = Modifier
@@ -73,37 +79,39 @@ fun CropScanNavGraph(
         }
     }
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        bottomBar = {
-            if (currentTab != null) {
-                CropScanBottomBar(
-                    currentTab = currentTab,
-                    onSelectTab = navigateToTab
-                )
-            }
-        }
-    ) { innerPadding ->
-        NavHost(
-            navController = navController,
-            startDestination = SplashRoute,
-            enterTransition = {
-                fadeIn(tween(duration)) + slideInHorizontally(tween(duration)) { it / 10 }
-            },
-            exitTransition = {
-                fadeOut(tween(duration)) + slideOutHorizontally(tween(duration)) { -it / 10 }
-            },
-            popEnterTransition = {
-                fadeIn(tween(duration)) + slideInHorizontally(tween(duration)) { -it / 10 }
-            },
-            popExitTransition = {
-                fadeOut(tween(duration)) + slideOutHorizontally(tween(duration)) { it / 10 }
-            },
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(bottom = innerPadding.calculateBottomPadding())
-        ) {
+    SharedTransitionLayout(modifier = modifier.fillMaxSize()) {
+        CompositionLocalProvider(LocalSharedTransitionScope provides this) {
+            Scaffold(
+                modifier = Modifier.fillMaxSize(),
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                bottomBar = {
+                    if (currentTab != null) {
+                        CropScanBottomBar(
+                            currentTab = currentTab,
+                            onSelectTab = navigateToTab
+                        )
+                    }
+                }
+            ) { innerPadding ->
+                NavHost(
+                    navController = navController,
+                    startDestination = SplashRoute,
+                    enterTransition = {
+                        fadeIn(tween(duration)) + slideInHorizontally(tween(duration)) { it / 10 }
+                    },
+                    exitTransition = {
+                        fadeOut(tween(duration)) + slideOutHorizontally(tween(duration)) { -it / 10 }
+                    },
+                    popEnterTransition = {
+                        fadeIn(tween(duration)) + slideInHorizontally(tween(duration)) { -it / 10 }
+                    },
+                    popExitTransition = {
+                        fadeOut(tween(duration)) + slideOutHorizontally(tween(duration)) { it / 10 }
+                    },
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(bottom = innerPadding.calculateBottomPadding())
+                ) {
                 composable<SplashRoute>(
                     enterTransition = { fadeIn(tween(duration)) },
                     exitTransition = { fadeOut(tween(duration)) }
@@ -159,32 +167,37 @@ fun CropScanNavGraph(
                     enterTransition = { fadeIn(tween(duration)) },
                     exitTransition = { fadeOut(tween(duration)) }
                 ) {
-                    HomeRoute(
-                        onOpenScan = {
-                            navigateToTab(BottomNavTab.Scan)
-                        },
-                        onOpenEncyclopedia = { plantName ->
-                            navController.navigate(EncyclopediaRoute(plantName = plantName)) {
-                                launchSingleTop = true
+                    CompositionLocalProvider(LocalAnimatedVisibilityScope provides this) {
+                        HomeRoute(
+                            onOpenScan = {
+                                navigateToTab(BottomNavTab.Scan)
+                            },
+                            onOpenEncyclopedia = { plantName ->
+                                navController.navigate(EncyclopediaRoute(plantName = plantName)) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onOpenRecentScan = { record ->
+                                navController.navigate(
+                                    ResultRoute(
+                                        imageUri = record.imagePath,
+                                        fromHistory = true,
+                                        scanId = record.id
+                                    )
+                                ) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onOpenGeminiChat = {
+                                navController.navigate(GeminiChatRoute) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onOpenProfile = {
+                                navigateToTab(BottomNavTab.Profile)
                             }
-                        },
-                        onOpenRecentScan = { record ->
-                            navController.navigate(
-                                ResultRoute(
-                                    imageUri = record.imagePath,
-                                    fromHistory = true,
-                                    scanId = record.id
-                                )
-                            ) {
-                                launchSingleTop = true
-                            }
-                        },
-                        onOpenGeminiChat = {
-                            navController.navigate(GeminiChatRoute) {
-                                launchSingleTop = true
-                            }
-                        }
-                    )
+                        )
+                    }
                 }
 
                 composable<ScanRoute>(
@@ -203,27 +216,34 @@ fun CropScanNavGraph(
                     )
                 }
 
-                composable<ResultRoute> { entry ->
+                composable<ResultRoute>(
+                    enterTransition = { fadeIn(tween(duration)) },
+                    exitTransition = { fadeOut(tween(duration)) },
+                    popEnterTransition = { fadeIn(tween(duration)) },
+                    popExitTransition = { fadeOut(tween(duration)) }
+                ) { entry ->
                     val args = entry.toRoute<ResultRoute>()
-                    ResultRoute(
-                        imageUri = args.imageUri,
-                        fromHistory = args.fromHistory,
-                        scanId = args.scanId,
-                        onNavigateBack = { navController.safePopBackStack() },
-                        onNavigateHistory = {
-                            navController.navigate(HistoryRoute) {
-                                popUpTo<HomeRoute> { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
+                    CompositionLocalProvider(LocalAnimatedVisibilityScope provides this) {
+                        ResultRoute(
+                            imageUri = args.imageUri,
+                            fromHistory = args.fromHistory,
+                            scanId = args.scanId,
+                            onNavigateBack = { navController.safePopBackStack() },
+                            onNavigateHistory = {
+                                navController.navigate(HistoryRoute) {
+                                    popUpTo<HomeRoute> { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            onScanAgain = {
+                                navController.navigate(ScanRoute) {
+                                    popUpTo<ScanRoute> { inclusive = true }
+                                    launchSingleTop = true
+                                }
                             }
-                        },
-                        onScanAgain = {
-                            navController.navigate(ScanRoute) {
-                                popUpTo<ScanRoute> { inclusive = true }
-                                launchSingleTop = true
-                            }
-                        }
-                    )
+                        )
+                    }
                 }
 
                 composable<HistoryRoute>(
@@ -231,19 +251,21 @@ fun CropScanNavGraph(
                     exitTransition = { fadeOut(tween(duration)) }
                 ) {
                     BackHandler { navController.returnToHome() }
-                    HistoryRoute(
-                        onOpenRecord = { record ->
-                            navController.navigate(
-                                ResultRoute(
-                                    imageUri = record.imagePath,
-                                    fromHistory = true,
-                                    scanId = record.id
-                                )
-                            ) {
-                                launchSingleTop = true
+                    CompositionLocalProvider(LocalAnimatedVisibilityScope provides this) {
+                        HistoryRoute(
+                            onOpenRecord = { record ->
+                                navController.navigate(
+                                    ResultRoute(
+                                        imageUri = record.imagePath,
+                                        fromHistory = true,
+                                        scanId = record.id
+                                    )
+                                ) {
+                                    launchSingleTop = true
+                                }
                             }
-                        }
-                    )
+                        )
+                    }
                 }
 
                 composable<EncyclopediaRoute> { entry ->
@@ -285,6 +307,8 @@ fun CropScanNavGraph(
                     )
                 }
             }
+        }
+        }
     }
 }
 

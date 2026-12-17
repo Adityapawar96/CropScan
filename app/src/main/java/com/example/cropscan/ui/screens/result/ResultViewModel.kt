@@ -146,11 +146,14 @@ class ResultViewModel(
         val info = encyclopediaRepository.getDiseases().firstOrNull {
             it.name.equals(saved.diseaseName, ignoreCase = true)
         }
+        val isHealthySaved = parsedReport?.isHealthy() == true ||
+            saved.diseaseName.contains("healthy", ignoreCase = true) ||
+            saved.diseaseName.contains("no disease", ignoreCase = true)
         val fallbackResult = DetectionResult(
             diseaseName = saved.diseaseName,
             confidencePercent = saved.confidence,
             severity = when {
-                saved.diseaseName.contains("healthy", ignoreCase = true) -> "Low"
+                isHealthySaved -> "Low"
                 saved.confidence > 75f -> "High"
                 else -> "Medium"
             },
@@ -189,10 +192,24 @@ class ResultViewModel(
             _uiState.update { (it as? ResultUiState.Success)?.copy(isSaving = true) ?: it }
             val date = DateFormat.format("dd MMM yyyy, hh:mm a", Date()).toString()
             val geminiSuccess = (current.geminiState as? GeminiUiState.Success)?.takeIf { it.report.imageValid }
+            val geminiReport = geminiSuccess?.report
+            val resolvedDiseaseName = when {
+                geminiReport?.isHealthy() == true -> {
+                    val crop = geminiReport.crop.ifBlank { current.result.cropType }.trim()
+                    if (geminiReport.diseaseName.contains("healthy", ignoreCase = true)) {
+                        geminiReport.diseaseName
+                    } else if (crop.isNotBlank()) {
+                        "$crop Healthy"
+                    } else {
+                        "Healthy Crop"
+                    }
+                }
+                else -> geminiReport?.diseaseName?.ifBlank { current.result.diseaseName }
+                    ?: current.result.diseaseName
+            }
             val record = ScanRecord(
                 imagePath = current.imageUri,
-                diseaseName = geminiSuccess?.report?.diseaseName?.ifBlank { current.result.diseaseName }
-                    ?: current.result.diseaseName,
+                diseaseName = resolvedDiseaseName,
                 confidence = current.result.confidencePercent,
                 date = date,
                 cropType = geminiSuccess?.report?.crop?.ifBlank { current.result.cropType }

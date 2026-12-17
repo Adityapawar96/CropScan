@@ -48,6 +48,9 @@ interface ScanDao {
     @Query("UPDATE scan_records SET isSynced = 1, cloudId = :cloudId, createdAt = :createdAt WHERE id = :id")
     suspend fun markSyncedWithCloudId(id: Long, cloudId: String, createdAt: Long)
 
+    @Query("UPDATE scan_records SET imagePath = :imagePath WHERE id = :id")
+    suspend fun updateImagePath(id: Long, imagePath: String)
+
     @Query("DELETE FROM scan_records WHERE userId = :userId")
     suspend fun deleteAllForUser(userId: String)
 }

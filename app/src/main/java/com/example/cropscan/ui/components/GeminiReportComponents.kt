@@ -35,45 +35,48 @@ import com.example.cropscan.ui.theme.CropScanSpacing
 import com.example.cropscan.ui.theme.CropScanTheme
 
 /**
- * Custom Gemini 4-point sparkle + chat-bubble logo rendered via Compose Canvas.
+ * Custom Gemini 4-point sparkle logo (with optional chat-bubble contour) rendered via Compose Canvas.
  */
 @Composable
 fun GeminiChatbotLogo(
     modifier: Modifier = Modifier,
     size: Dp = 28.dp,
     primaryTint: Color = MaterialTheme.colorScheme.onPrimary,
-    accentTint: Color = MaterialTheme.colorScheme.primaryContainer
+    accentTint: Color = MaterialTheme.colorScheme.primaryContainer,
+    showBubble: Boolean = true
 ) {
     Canvas(modifier = modifier.size(size)) {
         val w = this.size.width
         val h = this.size.height
 
-        // Chat bubble contour
-        val bubble = Path().apply {
-            moveTo(w * 0.14f, h * 0.16f)
-            lineTo(w * 0.86f, h * 0.16f)
-            quadraticTo(w * 0.94f, h * 0.16f, w * 0.94f, h * 0.28f)
-            lineTo(w * 0.94f, h * 0.72f)
-            quadraticTo(w * 0.94f, h * 0.82f, w * 0.84f, h * 0.82f)
-            lineTo(w * 0.36f, h * 0.82f)
-            lineTo(w * 0.16f, h * 0.94f)
-            lineTo(w * 0.20f, h * 0.82f)
-            lineTo(w * 0.14f, h * 0.82f)
-            quadraticTo(w * 0.06f, h * 0.82f, w * 0.06f, h * 0.72f)
-            lineTo(w * 0.06f, h * 0.28f)
-            quadraticTo(w * 0.06f, h * 0.16f, w * 0.14f, h * 0.16f)
-            close()
+        if (showBubble) {
+            // Chat bubble contour
+            val bubble = Path().apply {
+                moveTo(w * 0.14f, h * 0.16f)
+                lineTo(w * 0.86f, h * 0.16f)
+                quadraticTo(w * 0.94f, h * 0.16f, w * 0.94f, h * 0.28f)
+                lineTo(w * 0.94f, h * 0.72f)
+                quadraticTo(w * 0.94f, h * 0.82f, w * 0.84f, h * 0.82f)
+                lineTo(w * 0.36f, h * 0.82f)
+                lineTo(w * 0.16f, h * 0.94f)
+                lineTo(w * 0.20f, h * 0.82f)
+                lineTo(w * 0.14f, h * 0.82f)
+                quadraticTo(w * 0.06f, h * 0.82f, w * 0.06f, h * 0.72f)
+                lineTo(w * 0.06f, h * 0.28f)
+                quadraticTo(w * 0.06f, h * 0.16f, w * 0.14f, h * 0.16f)
+                close()
+            }
+            drawPath(
+                path = bubble,
+                color = primaryTint.copy(alpha = 0.20f)
+            )
         }
-        drawPath(
-            path = bubble,
-            color = primaryTint.copy(alpha = 0.20f)
-        )
 
         // Four-point Gemini star in center
-        val cx = w * 0.48f
-        val cy = h * 0.49f
-        val rOuter = w * 0.24f
-        val rInner = w * 0.055f
+        val cx = if (showBubble) w * 0.48f else w * 0.46f
+        val cy = if (showBubble) h * 0.49f else h * 0.53f
+        val rOuter = if (showBubble) w * 0.24f else w * 0.36f
+        val rInner = if (showBubble) w * 0.055f else w * 0.085f
         val star = Path().apply {
             moveTo(cx, cy - rOuter)
             quadraticTo(cx + rInner, cy - rInner, cx + rOuter, cy)
@@ -88,9 +91,9 @@ fun GeminiChatbotLogo(
         )
 
         // Secondary mini sparkle
-        val mx = w * 0.75f
-        val my = h * 0.33f
-        val mr = w * 0.09f
+        val mx = if (showBubble) w * 0.75f else w * 0.78f
+        val my = if (showBubble) h * 0.33f else h * 0.23f
+        val mr = if (showBubble) w * 0.09f else w * 0.14f
         val miniStar = Path().apply {
             moveTo(mx, my - mr)
             quadraticTo(mx + mr * 0.2f, my - mr * 0.2f, mx + mr, my)
@@ -105,18 +108,19 @@ fun GeminiChatbotLogo(
 
 @Composable
 fun GeminiScanBadge(modifier: Modifier = Modifier) {
-    val accent = Color(0xFFD95F18)
+    val bgColor = MaterialTheme.colorScheme.tertiaryContainer
+    val fgColor = MaterialTheme.colorScheme.onTertiaryContainer
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .clip(RoundedCornerShape(50))
-            .background(accent.copy(alpha = 0.14f))
+            .background(bgColor)
             .padding(horizontal = 8.dp, vertical = 3.dp)
     ) {
         Icon(
             imageVector = Icons.Rounded.AutoAwesome,
             contentDescription = null,
-            tint = accent,
+            tint = fgColor,
             modifier = Modifier.size(12.dp)
         )
         Spacer(modifier = Modifier.width(4.dp))
@@ -124,7 +128,7 @@ fun GeminiScanBadge(modifier: Modifier = Modifier) {
             text = stringResource(R.string.gemini_scan_badge),
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
-            color = accent
+            color = fgColor
         )
     }
 }

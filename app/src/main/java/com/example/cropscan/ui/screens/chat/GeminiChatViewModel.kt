@@ -202,8 +202,20 @@ class GeminiChatViewModel(
                 "low" -> 45f
                 else -> 80f
             }
-            val diseaseLabel = report.diseaseName.ifBlank {
-                report.healthStatus.ifBlank { "Crop Analysis" }
+            val rawDisease = report.diseaseName.trim()
+            val diseaseLabel = when {
+                report.isHealthy() -> {
+                    val cropLabel = report.crop.trim()
+                    if (rawDisease.contains("healthy", ignoreCase = true)) {
+                        rawDisease
+                    } else if (cropLabel.isNotBlank()) {
+                        "$cropLabel Healthy"
+                    } else {
+                        "Healthy Crop"
+                    }
+                }
+                rawDisease.isNotBlank() && !rawDisease.equals("none", ignoreCase = true) -> rawDisease
+                else -> report.healthStatus.ifBlank { "Crop Analysis" }
             }
             val record = ScanRecord(
                 imagePath = imageUri,

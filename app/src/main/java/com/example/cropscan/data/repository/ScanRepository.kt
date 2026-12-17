@@ -7,16 +7,17 @@ import com.example.cropscan.data.local.ScanRecord
 import com.example.cropscan.data.model.ScanStats
 import com.example.cropscan.data.remote.AuthManager
 import com.example.cropscan.data.remote.FirebaseHelper
+import com.example.cropscan.data.remote.GeminiDiseaseAnalyzer
 import com.example.cropscan.util.ImageUtils
 import com.example.cropscan.util.NetworkMonitor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import java.util.Locale
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -55,14 +56,11 @@ class ScanRepository(
         if (uid.isBlank()) {
             flowOf(ScanStats())
         } else {
-            combine(
-                scanDao.observeTotalScansCountForUser(uid),
-                scanDao.observeDiseasesFoundCountForUser(uid),
-                scanDao.observeHealthyCountForUser(uid)
-            ) { total, diseases, healthy ->
+            scanDao.observeAllForUser(uid).map { records ->
+                val healthy = records.count { it.isHealthyScan() }
                 ScanStats(
-                    totalScans = total,
-                    diseasesFound = diseases,
+                    totalScans = records.size,
+                    diseasesFound = records.size - healthy,
                     healthyCount = healthy
                 )
             }
@@ -72,9 +70,14 @@ class ScanRepository(
     suspend fun getScanById(id: Long): ScanRecord? = scanDao.getById(id)
 
     suspend fun insertScan(record: ScanRecord): Long {
+        val docId = record.cloudId.ifBlank { UUID.randomUUID().toString() }
+        val durablePath = withContext(Dispatchers.IO) {
+            persistDurableScanImageIfNeeded(docId, record.imagePath)
+        }
         val scopedRecord = record.copy(
             userId = record.userId.ifBlank { currentUserId },
-            cloudId = record.cloudId.ifBlank { UUID.randomUUID().toString() },
+            cloudId = docId,
+            imagePath = durablePath,
             createdAt = if (record.createdAt > 0L) record.createdAt else System.currentTimeMillis()
         )
         return scanDao.insert(scopedRecord)
@@ -119,21 +122,45 @@ class ScanRepository(
                 for (scan in unsynced) {
                     val docId = scan.cloudId.ifBlank { UUID.randomUUID().toString() }
                     val createdAt = if (scan.createdAt > 0L) scan.createdAt else System.currentTimeMillis()
-                    val scanToUpload = scan.copy(cloudId = docId, createdAt = createdAt)
-                    val thumbBytes = ImageUtils.createCompressedThumbnailBytes(context, scan.imagePath)
+                    val durablePath = persistDurableScanImageIfNeeded(docId, scan.imagePath)
+                    if (durablePath != scan.imagePath && scan.id > 0L) {
+                        scanDao.updateImagePath(scan.id, durablePath)
+                    }
+                    val scanToUpload = scan.copy(
+                        cloudId = docId,
+                        imagePath = durablePath,
+                        createdAt = createdAt
+                    )
+                    val thumbBytes = ImageUtils.createCompressedThumbnailBytes(context, durablePath)
                     val uploadedId = firebaseHelper.pushScanToCloud(scanToUpload, thumbBytes)
                     if (uploadedId != null) {
                         scanDao.markSyncedWithCloudId(scan.id, uploadedId, createdAt)
                     }
                 }
 
-                // 2. Pull any remote scans missing locally (new device / reinstall / fresh login).
+                // 2. Pull any remote scans missing locally (or restore unreadable local thumbnails from cloud).
                 val remoteScans = firebaseHelper.fetchScansFromCloud(uid)
                 if (remoteScans.isEmpty()) return@withContext
-                val existingCloudIds = scanDao.getCloudIdsForUser(uid).toHashSet()
+                val localByCloudId = scanDao.getAllForUser(uid)
+                    .filter { it.cloudId.isNotBlank() }
+                    .associateBy { it.cloudId }
+                val existingCloudIds = localByCloudId.keys.toHashSet()
 
                 for (remote in remoteScans) {
-                    if (remote.cloudId in existingCloudIds) continue
+                    val existingLocal = localByCloudId[remote.cloudId]
+                    if (existingLocal != null) {
+                        if (!isUriReadable(existingLocal.imagePath) && remote.thumbnailBytes != null) {
+                            val restoredPath = ImageUtils.saveRestoredThumbnail(
+                                context,
+                                remote.cloudId,
+                                remote.thumbnailBytes
+                            )
+                            if (!restoredPath.isNullOrBlank()) {
+                                scanDao.updateImagePath(existingLocal.id, restoredPath)
+                            }
+                        }
+                        continue
+                    }
 
                     val restoredImagePath = resolveRestoredImagePath(remote.cloudId, remote.localImagePath, remote.thumbnailBytes)
                     scanDao.insert(
@@ -157,13 +184,27 @@ class ScanRepository(
         }
     }
 
+    private fun persistDurableScanImageIfNeeded(cloudId: String, rawPath: String): String {
+        if (rawPath.isBlank()) return rawPath
+        if (rawPath.contains("/scan_thumbs/") && isUriReadable(rawPath)) {
+            return rawPath
+        }
+        val bytes = ImageUtils.createCompressedThumbnailBytes(
+            context = context,
+            imageUriString = rawPath,
+            maxSizePx = 720,
+            maxBytes = 150_000
+        ) ?: return rawPath
+        return ImageUtils.saveRestoredThumbnail(context, cloudId, bytes) ?: rawPath
+    }
+
     private fun resolveRestoredImagePath(
         cloudId: String,
         localImagePath: String,
         thumbnailBytes: ByteArray?
     ): String {
         if (localImagePath.isNotBlank() && isUriReadable(localImagePath)) {
-            return localImagePath
+            return persistDurableScanImageIfNeeded(cloudId, localImagePath)
         }
         if (thumbnailBytes != null) {
             ImageUtils.saveRestoredThumbnail(context, cloudId, thumbnailBytes)?.let { return it }
@@ -181,4 +222,18 @@ class ScanRepository(
             else -> false
         }
     }
+}
+
+private fun ScanRecord.isHealthyScan(): Boolean {
+    if (geminiReportJson.isNotBlank()) {
+        val report = GeminiDiseaseAnalyzer.parseReportJsonOrNull(geminiReportJson)
+        if (report != null) {
+            return report.isHealthy()
+        }
+    }
+    val lower = diseaseName.trim().lowercase(Locale.ROOT)
+    return lower.contains("healthy") ||
+        lower.contains("no disease") ||
+        lower == "none" ||
+        lower == "none detected"
 }

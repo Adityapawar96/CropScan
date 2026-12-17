@@ -6,9 +6,7 @@ import android.content.res.Configuration
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -71,7 +69,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -99,8 +96,7 @@ import com.example.cropscan.util.ImageUtils
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 
-private val ChatbotAccentStart = Color(0xFFF39C12)
-private val ChatbotAccentEnd = Color(0xFFD95F18)
+private val GeminiBubbleShape = RoundedCornerShape(4.dp, 20.dp, 20.dp, 20.dp)
 
 @Composable
 fun GeminiChatRoute(
@@ -225,19 +221,15 @@ fun GeminiChatScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(
                                 modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        brush = Brush.linearGradient(
-                                            colors = listOf(ChatbotAccentStart, ChatbotAccentEnd)
-                                        )
-                                    ),
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
                                 contentAlignment = Alignment.Center
                             ) {
                                 GeminiChatbotLogo(
-                                    size = 21.dp,
-                                    primaryTint = Color.White,
-                                    accentTint = Color(0xFFFFF3E0)
+                                    size = 24.dp,
+                                    primaryTint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    accentTint = MaterialTheme.colorScheme.primary
                                 )
                             }
                             Spacer(modifier = Modifier.width(CropScanSpacing.sm))
@@ -261,10 +253,10 @@ fun GeminiChatScreen(
                         Box(
                             modifier = Modifier
                                 .padding(end = CropScanSpacing.md)
-                                .clip(RoundedCornerShape(50))
+                                .clip(CircleShape)
                                 .background(
                                     if (uiState.remainingDailyScans > 0) {
-                                        ChatbotAccentEnd.copy(alpha = 0.12f)
+                                        MaterialTheme.colorScheme.primaryContainer
                                     } else {
                                         MaterialTheme.colorScheme.errorContainer
                                     }
@@ -280,7 +272,7 @@ fun GeminiChatScreen(
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (uiState.remainingDailyScans > 0) {
-                                    ChatbotAccentEnd
+                                    MaterialTheme.colorScheme.onPrimaryContainer
                                 } else {
                                     MaterialTheme.colorScheme.onErrorContainer
                                 }
@@ -296,17 +288,18 @@ fun GeminiChatScreen(
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface
+                        containerColor = MaterialTheme.colorScheme.background,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
                     )
                 )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
             }
         },
         bottomBar = {
+            val isPureBlack = CropScanTheme.extendedColors.isPureBlack
             Surface(
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 3.dp,
-                shadowElevation = 6.dp
+                color = if (isPureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow,
+                tonalElevation = 0.dp
             ) {
                 Column(
                     modifier = Modifier
@@ -325,7 +318,7 @@ fun GeminiChatScreen(
                                 .fillMaxWidth()
                                 .padding(bottom = CropScanSpacing.sm)
                                 .clip(MaterialTheme.shapes.small)
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                                 .padding(CropScanSpacing.xs)
                         ) {
                             AsyncImage(
@@ -345,7 +338,7 @@ fun GeminiChatScreen(
                             )
                             IconButton(
                                 onClick = onClearAttachment,
-                                modifier = Modifier.size(30.dp)
+                                modifier = Modifier.size(32.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Close,
@@ -364,24 +357,19 @@ fun GeminiChatScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(28.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
-                            .border(
-                                width = 1.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant,
-                                shape = RoundedCornerShape(28.dp)
-                            )
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                             .padding(start = 6.dp, end = 6.dp, top = 2.dp, bottom = 2.dp)
                     ) {
                         IconButton(
                             onClick = onCameraClick,
                             enabled = !uiState.isSending && uiState.remainingDailyScans > 0,
-                            modifier = Modifier.size(38.dp)
+                            modifier = Modifier.size(40.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.CameraAlt,
                                 contentDescription = "Take crop photo",
                                 tint = if (uiState.remainingDailyScans > 0) {
-                                    ChatbotAccentEnd
+                                    MaterialTheme.colorScheme.primary
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
                                 }
@@ -391,13 +379,13 @@ fun GeminiChatScreen(
                         IconButton(
                             onClick = onAttachImageClick,
                             enabled = !uiState.isSending && uiState.remainingDailyScans > 0,
-                            modifier = Modifier.size(38.dp)
+                            modifier = Modifier.size(40.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.AddPhotoAlternate,
                                 contentDescription = "Attach crop photo",
                                 tint = if (uiState.remainingDailyScans > 0) {
-                                    ChatbotAccentEnd
+                                    MaterialTheme.colorScheme.primary
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
                                 }
@@ -436,9 +424,9 @@ fun GeminiChatScreen(
                             onClick = onSendClick,
                             enabled = canSend,
                             colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = ChatbotAccentEnd,
-                                contentColor = Color.White,
-                                disabledContainerColor = MaterialTheme.colorScheme.outlineVariant,
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                                 disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
                             ),
                             modifier = Modifier.size(42.dp)
@@ -469,24 +457,23 @@ fun GeminiChatScreen(
         ) {
             item(key = "welcome_header", contentType = "welcome") {
                 Card(
-                    shape = MaterialTheme.shapes.medium,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(CropScanSpacing.lg)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(
                                 modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(ChatbotAccentEnd.copy(alpha = 0.12f)),
+                                    .size(42.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.AutoAwesome,
                                     contentDescription = null,
-                                    tint = ChatbotAccentEnd
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
                             }
                             Spacer(modifier = Modifier.width(CropScanSpacing.md))
@@ -516,11 +503,10 @@ fun GeminiChatScreen(
                             ) {
                                 suggestions.forEach { prompt ->
                                     Surface(
-                                        shape = RoundedCornerShape(50),
-                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(50))
+                                            .clip(CircleShape)
                                             .clickable { onQuickPromptClick(prompt) }
                                     ) {
                                         Text(
@@ -551,9 +537,8 @@ fun GeminiChatScreen(
             if (uiState.isSending) {
                 item(key = "typing_indicator", contentType = "typing") {
                     Card(
-                        shape = RoundedCornerShape(4.dp, 18.dp, 18.dp, 18.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        shape = GeminiBubbleShape,
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                         modifier = Modifier.fillMaxWidth(0.85f)
                     ) {
                         Column(
@@ -563,9 +548,13 @@ fun GeminiChatScreen(
                             Text(
                                 text = stringResource(R.string.analyzing_with_gemini),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = ChatbotAccentEnd
+                                color = MaterialTheme.colorScheme.primary
                             )
-                            WigglyProgressIndicator()
+                            WigglyProgressIndicator(
+                                primaryColor = MaterialTheme.colorScheme.primary,
+                                secondaryColor = MaterialTheme.colorScheme.tertiary,
+                                accentColor = MaterialTheme.colorScheme.secondary
+                            )
                         }
                     }
                 }
@@ -634,24 +623,14 @@ private fun ChatMessageBubble(message: ChatMessage) {
         }
     } else {
         Card(
-            shape = RoundedCornerShape(
-                topStart = 4.dp,
-                topEnd = 20.dp,
-                bottomStart = 20.dp,
-                bottomEnd = 20.dp
-            ),
+            shape = GeminiBubbleShape,
             colors = CardDefaults.cardColors(
                 containerColor = if (message.isError) {
                     MaterialTheme.colorScheme.errorContainer
                 } else {
-                    MaterialTheme.colorScheme.surface
+                    MaterialTheme.colorScheme.surfaceContainerLow
                 }
             ),
-            border = if (message.isError) {
-                null
-            } else {
-                BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            },
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(CropScanSpacing.md)) {
@@ -662,15 +641,15 @@ private fun ChatMessageBubble(message: ChatMessage) {
                     ) {
                         GeminiChatbotLogo(
                             size = 16.dp,
-                            primaryTint = ChatbotAccentEnd,
-                            accentTint = ChatbotAccentStart
+                            primaryTint = MaterialTheme.colorScheme.primary,
+                            accentTint = MaterialTheme.colorScheme.tertiary
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = stringResource(R.string.gemini_assistant_title),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = ChatbotAccentEnd
+                            color = MaterialTheme.colorScheme.primary
                         )
                     }
                 }

@@ -54,6 +54,36 @@ data class GeminiDiagnosisReport(
     val disclaimer: String,
     val rawJson: String = ""
 ) {
+    fun isHealthy(): Boolean {
+        val statusLower = healthStatus.trim().lowercase(Locale.ROOT)
+        val diseaseLower = diseaseName.trim().lowercase(Locale.ROOT)
+        val severityLower = severity.trim().lowercase(Locale.ROOT)
+        val causeLower = causeType.trim().lowercase(Locale.ROOT)
+
+        if (statusLower.contains("healthy") ||
+            statusLower.contains("no disease") ||
+            statusLower.contains("स्वस्थ") ||
+            statusLower.contains("निरोगी") ||
+            statusLower.contains("सुदृढ")
+        ) {
+            return true
+        }
+        if (diseaseLower.contains("healthy") ||
+            diseaseLower.contains("no disease") ||
+            diseaseLower.contains("none detected")
+        ) {
+            return true
+        }
+        val noDiseaseNames = setOf("", "none", "n/a", "na", "nil", "nothing", "normal")
+        if (diseaseLower in noDiseaseNames &&
+            (severityLower in setOf("", "none", "n/a", "healthy") ||
+                causeLower in setOf("", "none", "healthy"))
+        ) {
+            return true
+        }
+        return false
+    }
+
     fun toPlainSummary(): String = buildString {
         if (!imageValid) {
             appendLine("Photo Check: $imageFeedback")

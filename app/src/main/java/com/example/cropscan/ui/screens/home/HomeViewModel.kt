@@ -28,6 +28,7 @@ sealed interface WeatherUiState {
 
 data class HomeUiState(
     val userName: String = "Farmer",
+    val photoUrl: String = "",
     val isOnline: Boolean = true,
     val isRefreshing: Boolean = false,
     val stats: ScanStats = ScanStats(),
@@ -50,11 +51,13 @@ class HomeViewModel(
     )
 
     private val userName = MutableStateFlow(resolveUserName())
+    private val photoUrl = MutableStateFlow(resolvePhotoUrl())
     private val isRefreshing = MutableStateFlow(false)
     private val plants = encyclopediaRepository.getPlants()
 
     val uiState: StateFlow<HomeUiState> = combine(
         userName,
+        photoUrl,
         networkMonitor.observeIsOnline(),
         isRefreshing,
         scanRepository.observeStats(),
@@ -64,18 +67,20 @@ class HomeViewModel(
         @Suppress("UNCHECKED_CAST")
         HomeUiState(
             userName = values[0] as String,
-            isOnline = values[1] as Boolean,
-            isRefreshing = values[2] as Boolean,
-            stats = values[3] as ScanStats,
+            photoUrl = values[1] as String,
+            isOnline = values[2] as Boolean,
+            isRefreshing = values[3] as Boolean,
+            stats = values[4] as ScanStats,
             plants = plants,
-            recentScans = values[4] as List<ScanRecord>,
-            weather = values[5] as WeatherUiState
+            recentScans = values[5] as List<ScanRecord>,
+            weather = values[6] as WeatherUiState
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000L),
         initialValue = HomeUiState(
             userName = userName.value,
+            photoUrl = photoUrl.value,
             isOnline = networkMonitor.isOnline,
             plants = plants,
             weather = weatherState.value
@@ -94,6 +99,18 @@ class HomeViewModel(
 
     fun refreshUserGreeting() {
         userName.value = resolveUserName()
+        photoUrl.value = resolvePhotoUrl()
+        viewModelScope.launch {
+            val profile = authRepository.loadUserProfile()
+            if (profile != null) {
+                if (profile.name.isNotBlank()) {
+                    userName.value = profile.name
+                }
+                if (profile.profilePicUrl.isNotBlank()) {
+                    photoUrl.value = profile.profilePicUrl
+                }
+            }
+        }
     }
 
     fun refreshAll() {
@@ -142,5 +159,9 @@ class HomeViewModel(
     private fun resolveUserName(): String {
         val displayName = authRepository.currentUser?.displayName
         return if (!displayName.isNullOrBlank()) displayName else "Farmer"
+    }
+
+    private fun resolvePhotoUrl(): String {
+        return authRepository.currentUser?.photoUrl?.toString().orEmpty()
     }
 }
