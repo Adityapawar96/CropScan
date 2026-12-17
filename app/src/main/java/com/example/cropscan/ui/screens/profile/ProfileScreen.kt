@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -39,14 +41,12 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumTopAppBar
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -66,6 +66,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -77,12 +78,15 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.cropscan.R
+import com.example.cropscan.ui.components.CropScanSnackbarHost
 import com.example.cropscan.ui.components.LanguagePickerDialog
 import com.example.cropscan.ui.components.ProfileAvatar
 import com.example.cropscan.ui.components.pressScale
+import com.example.cropscan.ui.components.rememberCropScanHaptics
 import com.example.cropscan.ui.theme.CropScanSpacing
 import com.example.cropscan.ui.theme.CropScanTheme
 import com.example.cropscan.ui.theme.paletteSwatchColor
+import com.example.cropscan.ui.theme.segmentedGroupShape
 import com.example.cropscan.util.LocaleHelper
 import com.example.cropscan.util.ThemeMode
 import com.example.cropscan.util.ThemePalette
@@ -152,6 +156,7 @@ fun ProfileScreen(
     var showLogoutDialog by rememberSaveable { mutableStateOf(false) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val context = LocalContext.current
+    val haptics = rememberCropScanHaptics()
     val currentLanguage = remember(context) { LocaleHelper.getSelectedLanguage(context) }
 
     Scaffold(
@@ -159,7 +164,7 @@ fun ProfileScreen(
             .fillMaxSize()
             .nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        snackbarHost = { CropScanSnackbarHost(hostState = snackbarHostState) },
         topBar = {
             MediumTopAppBar(
                 title = {
@@ -181,7 +186,7 @@ fun ProfileScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = CropScanSpacing.lg, vertical = CropScanSpacing.md),
+                .padding(start = CropScanSpacing.lg, end = CropScanSpacing.lg, top = CropScanSpacing.md, bottom = 96.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             ProfileAvatar(
@@ -225,7 +230,10 @@ fun ProfileScreen(
 
             val editInteraction = remember { MutableInteractionSource() }
             OutlinedButton(
-                onClick = onEditProfileClick,
+                onClick = {
+                    haptics.tick()
+                    onEditProfileClick()
+                },
                 interactionSource = editInteraction,
                 shape = MaterialTheme.shapes.medium,
                 modifier = Modifier
@@ -240,65 +248,81 @@ fun ProfileScreen(
 
             Spacer(modifier = Modifier.height(CropScanSpacing.lg))
 
-            // Grouped tonal preferences card
-            Card(
-                shape = MaterialTheme.shapes.large,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                modifier = Modifier.fillMaxWidth()
+            // Metrolist Material3SettingsGroup segmented rows
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                Column {
-                    SettingsRow(
-                        icon = Icons.Rounded.Palette,
-                        title = stringResource(R.string.appearance),
-                        value = themeModeLabel(themeSettings.themeMode),
-                        onClick = { showAppearanceSheet = true }
-                    )
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                        modifier = Modifier.padding(horizontal = CropScanSpacing.lg)
-                    )
-                    SettingsRow(
-                        icon = Icons.Rounded.Language,
-                        title = stringResource(R.string.app_language),
-                        value = currentLanguage.nativeName,
-                        onClick = { showLanguageDialog = true }
-                    )
-                }
+                val appInteraction = remember { MutableInteractionSource() }
+                val appPressed by appInteraction.collectIsPressedAsState()
+                SegmentedSettingsRow(
+                    icon = Icons.Rounded.Palette,
+                    title = stringResource(R.string.appearance),
+                    value = themeModeLabel(themeSettings.themeMode),
+                    shape = segmentedGroupShape(index = 0, count = 2, isPressed = appPressed),
+                    interactionSource = appInteraction,
+                    onClick = {
+                        haptics.tick()
+                        showAppearanceSheet = true
+                    }
+                )
+
+                val langInteraction = remember { MutableInteractionSource() }
+                val langPressed by langInteraction.collectIsPressedAsState()
+                SegmentedSettingsRow(
+                    icon = Icons.Rounded.Language,
+                    title = stringResource(R.string.app_language),
+                    value = currentLanguage.nativeName,
+                    shape = segmentedGroupShape(index = 1, count = 2, isPressed = langPressed),
+                    interactionSource = langInteraction,
+                    onClick = {
+                        haptics.tick()
+                        showLanguageDialog = true
+                    }
+                )
             }
 
             Spacer(modifier = Modifier.height(CropScanSpacing.md))
 
-            Card(
-                shape = MaterialTheme.shapes.large,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                modifier = Modifier.fillMaxWidth()
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                Column {
-                    SettingsRow(
-                        icon = Icons.Rounded.LockReset,
-                        title = stringResource(R.string.change_password),
-                        value = null,
-                        enabled = !uiState.isSendingResetEmail,
-                        onClick = onChangePasswordClick
-                    )
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                        modifier = Modifier.padding(horizontal = CropScanSpacing.lg)
-                    )
-                    SettingsRow(
-                        icon = Icons.AutoMirrored.Rounded.Logout,
-                        title = stringResource(R.string.logout),
-                        value = null,
-                        tint = MaterialTheme.colorScheme.error,
-                        onClick = { showLogoutDialog = true }
-                    )
-                }
+                val pwInteraction = remember { MutableInteractionSource() }
+                val pwPressed by pwInteraction.collectIsPressedAsState()
+                SegmentedSettingsRow(
+                    icon = Icons.Rounded.LockReset,
+                    title = stringResource(R.string.change_password),
+                    value = null,
+                    enabled = !uiState.isSendingResetEmail,
+                    shape = segmentedGroupShape(index = 0, count = 2, isPressed = pwPressed),
+                    interactionSource = pwInteraction,
+                    onClick = {
+                        haptics.tick()
+                        onChangePasswordClick()
+                    }
+                )
+
+                val outInteraction = remember { MutableInteractionSource() }
+                val outPressed by outInteraction.collectIsPressedAsState()
+                SegmentedSettingsRow(
+                    icon = Icons.AutoMirrored.Rounded.Logout,
+                    title = stringResource(R.string.logout),
+                    value = null,
+                    tint = MaterialTheme.colorScheme.error,
+                    shape = segmentedGroupShape(index = 1, count = 2, isPressed = outPressed),
+                    interactionSource = outInteraction,
+                    onClick = {
+                        haptics.tick()
+                        showLogoutDialog = true
+                    }
+                )
             }
 
             Spacer(modifier = Modifier.height(CropScanSpacing.lg))
 
             Card(
-                shape = MaterialTheme.shapes.large,
+                shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -323,9 +347,18 @@ fun ProfileScreen(
     if (showAppearanceSheet) {
         AppearanceBottomSheet(
             settings = themeSettings,
-            onThemeModeChange = onThemeModeChange,
-            onDynamicColorChange = onDynamicColorChange,
-            onPaletteChange = onPaletteChange,
+            onThemeModeChange = {
+                haptics.tick()
+                onThemeModeChange(it)
+            },
+            onDynamicColorChange = {
+                haptics.tick()
+                onDynamicColorChange(it)
+            },
+            onPaletteChange = {
+                haptics.tick()
+                onPaletteChange(it)
+            },
             onDismiss = { showAppearanceSheet = false }
         )
     }
@@ -353,6 +386,7 @@ fun ProfileScreen(
                 TextButton(
                     onClick = {
                         showLogoutDialog = false
+                        haptics.reject()
                         onLogoutClick()
                     }
                 ) {
@@ -394,56 +428,66 @@ fun ProfileScreen(
 }
 
 @Composable
-private fun SettingsRow(
+private fun SegmentedSettingsRow(
     icon: ImageVector,
     title: String,
     value: String?,
+    shape: Shape,
+    interactionSource: MutableInteractionSource,
     onClick: () -> Unit,
     enabled: Boolean = true,
     tint: Color = MaterialTheme.colorScheme.primary
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = CropScanSpacing.lg, vertical = CropScanSpacing.md),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        interactionSource = interactionSource,
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth()
     ) {
         Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .padding(horizontal = CropScanSpacing.lg, vertical = CropScanSpacing.md),
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.weight(1f)
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(22.dp)
-            )
-            Spacer(modifier = Modifier.width(CropScanSpacing.md))
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                color = if (tint == MaterialTheme.colorScheme.error) tint else MaterialTheme.colorScheme.onSurface
-            )
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (value != null) {
-                Text(
-                    text = value,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = Modifier.size(22.dp)
                 )
-                Spacer(modifier = Modifier.width(4.dp))
+                Spacer(modifier = Modifier.width(CropScanSpacing.md))
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = if (tint == MaterialTheme.colorScheme.error) tint else MaterialTheme.colorScheme.onSurface
+                )
             }
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp)
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (value != null) {
+                    Text(
+                        text = value,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         }
     }
 }

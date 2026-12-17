@@ -26,7 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -64,8 +64,11 @@ import com.example.cropscan.R
 import com.example.cropscan.data.model.DiseaseInfo
 import com.example.cropscan.ui.components.CropScanSearchPill
 import com.example.cropscan.ui.components.EmptyStateView
+import com.example.cropscan.ui.components.expressiveEntrance
+import com.example.cropscan.ui.components.fadingEdge
 import com.example.cropscan.ui.components.plantIconRes
 import com.example.cropscan.ui.components.pressScale
+import com.example.cropscan.ui.components.rememberCropScanHaptics
 import com.example.cropscan.ui.theme.CropScanSpacing
 import com.example.cropscan.ui.theme.CropScanTheme
 import org.koin.androidx.compose.koinViewModel
@@ -176,20 +179,27 @@ fun EncyclopediaScreen(
                     )
                 }
             } else {
+                val haptics = rememberCropScanHaptics()
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .fadingEdge(top = 8.dp, bottom = 12.dp),
                     contentPadding = PaddingValues(CropScanSpacing.lg),
                     verticalArrangement = Arrangement.spacedBy(CropScanSpacing.md)
                 ) {
-                    items(
+                    itemsIndexed(
                         items = uiState.diseases,
-                        key = { it.id },
-                        contentType = { "disease" }
-                    ) { disease ->
+                        key = { _, item -> item.id },
+                        contentType = { _, _ -> "disease" }
+                    ) { index, disease ->
                         DiseaseCard(
                             disease = disease,
                             expanded = disease.id in uiState.expandedIds,
-                            onClick = { onToggleExpanded(disease.id) }
+                            onClick = {
+                                haptics.tick()
+                                onToggleExpanded(disease.id)
+                            },
+                            modifier = Modifier.expressiveEntrance(index)
                         )
                     }
                 }

@@ -1,13 +1,16 @@
 package com.example.cropscan.ui.navigation
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -85,7 +88,11 @@ fun CropScanNavGraph(
                 modifier = Modifier.fillMaxSize(),
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 bottomBar = {
-                    if (currentTab != null) {
+                    AnimatedVisibility(
+                        visible = currentTab != null,
+                        enter = if (reduceMotion) fadeIn(tween(0)) else fadeIn(tween(180)) + slideInVertically { it / 2 },
+                        exit = if (reduceMotion) fadeOut(tween(0)) else fadeOut(tween(150)) + slideOutVertically { it / 2 }
+                    ) {
                         CropScanBottomBar(
                             currentTab = currentTab,
                             onSelectTab = navigateToTab
@@ -189,7 +196,7 @@ fun CropScanNavGraph(
                                 }
                             },
                             onOpenGeminiChat = {
-                                navController.navigate(GeminiChatRoute) {
+                                navController.navigate(GeminiChatRoute()) {
                                     launchSingleTop = true
                                 }
                             },
@@ -239,6 +246,16 @@ fun CropScanNavGraph(
                             onScanAgain = {
                                 navController.navigate(ScanRoute) {
                                     popUpTo<ScanRoute> { inclusive = true }
+                                    launchSingleTop = true
+                                }
+                            },
+                            onAskGemini = { prompt ->
+                                navController.navigate(GeminiChatRoute(initialPrompt = prompt)) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onOpenEncyclopedia = { crop ->
+                                navController.navigate(EncyclopediaRoute(plantName = crop)) {
                                     launchSingleTop = true
                                 }
                             }
@@ -301,8 +318,10 @@ fun CropScanNavGraph(
                     )
                 }
 
-                composable<GeminiChatRoute> {
+                composable<GeminiChatRoute> { entry ->
+                    val args = entry.toRoute<GeminiChatRoute>()
                     GeminiChatRoute(
+                        initialPrompt = args.initialPrompt,
                         onNavigateBack = { navController.safePopBackStack() }
                     )
                 }

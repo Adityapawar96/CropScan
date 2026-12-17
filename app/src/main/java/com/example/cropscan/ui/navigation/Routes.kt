@@ -46,7 +46,9 @@ data object ProfileRoute : AppRoute
 data object EditProfileRoute : AppRoute
 
 @Serializable
-data object GeminiChatRoute : AppRoute
+data class GeminiChatRoute(
+    val initialPrompt: String? = null
+) : AppRoute
 
 enum class BottomNavTab(
     @param:StringRes val labelRes: Int,

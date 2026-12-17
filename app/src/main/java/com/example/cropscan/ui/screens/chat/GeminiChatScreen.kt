@@ -86,9 +86,12 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.example.cropscan.R
 import com.example.cropscan.data.remote.GeminiDiseaseAnalyzer
+import com.example.cropscan.ui.components.CropScanSnackbarHost
+import com.example.cropscan.ui.components.ExpressiveShapeLoadingIndicator
 import com.example.cropscan.ui.components.GeminiChatbotLogo
 import com.example.cropscan.ui.components.GeminiReportContent
 import com.example.cropscan.ui.components.WigglyProgressIndicator
+import com.example.cropscan.ui.components.fadingEdge
 import com.example.cropscan.ui.components.rememberGalleryPicker
 import com.example.cropscan.ui.theme.CropScanSpacing
 import com.example.cropscan.ui.theme.CropScanTheme
@@ -101,6 +104,7 @@ private val GeminiBubbleShape = RoundedCornerShape(4.dp, 20.dp, 20.dp, 20.dp)
 @Composable
 fun GeminiChatRoute(
     onNavigateBack: () -> Unit,
+    initialPrompt: String? = null,
     viewModel: GeminiChatViewModel = koinViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -110,6 +114,10 @@ fun GeminiChatRoute(
 
     LaunchedEffect(Unit) {
         viewModel.refreshQuota()
+    }
+
+    LaunchedEffect(initialPrompt) {
+        viewModel.applyInitialPrompt(initialPrompt)
     }
 
     var pendingCameraUri by rememberSaveable { mutableStateOf<Uri?>(null) }
@@ -213,7 +221,7 @@ fun GeminiChatScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        snackbarHost = { CropScanSnackbarHost(hostState = snackbarHostState) },
         topBar = {
             Column {
                 TopAppBar(
@@ -448,7 +456,8 @@ fun GeminiChatScreen(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .padding(innerPadding)
+                .fadingEdge(top = 10.dp, bottom = 10.dp),
             contentPadding = PaddingValues(
                 horizontal = CropScanSpacing.lg,
                 vertical = CropScanSpacing.md
@@ -545,11 +554,20 @@ fun GeminiChatScreen(
                             modifier = Modifier.padding(CropScanSpacing.md),
                             verticalArrangement = Arrangement.spacedBy(CropScanSpacing.sm)
                         ) {
-                            Text(
-                                text = stringResource(R.string.analyzing_with_gemini),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(CropScanSpacing.sm)
+                            ) {
+                                ExpressiveShapeLoadingIndicator(
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.analyzing_with_gemini),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
                             WigglyProgressIndicator(
                                 primaryColor = MaterialTheme.colorScheme.primary,
                                 secondaryColor = MaterialTheme.colorScheme.tertiary,

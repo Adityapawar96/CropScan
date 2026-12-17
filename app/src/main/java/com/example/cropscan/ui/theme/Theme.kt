@@ -112,7 +112,7 @@ fun CropScanTheme(
         else -> presetColorScheme(palette = palette, dark = isDark)
     }
 
-    val colorScheme = if (isPureBlack) baseScheme.toAmoledBlack() else baseScheme
+    val baseColorScheme = if (isPureBlack) baseScheme.toAmoledBlack() else baseScheme
     val extendedColors = (if (isDark) DarkExtendedColors else LightExtendedColors)
         .copy(isPureBlack = isPureBlack)
 
@@ -126,6 +126,8 @@ fun CropScanTheme(
         }.getOrDefault(1f)
         scale == 0f
     }
+
+    val colorScheme = animateColorScheme(target = baseColorScheme, reduceMotion = reduceMotion)
 
     CompositionLocalProvider(
         LocalExtendedColors provides extendedColors,

@@ -32,7 +32,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -67,8 +66,11 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.example.cropscan.R
+import com.example.cropscan.ui.components.CropScanSnackbarHost
+import com.example.cropscan.ui.components.ExpressiveShapeLoadingIndicator
 import com.example.cropscan.ui.components.ScanViewfinderOverlay
 import com.example.cropscan.ui.components.pressScale
+import com.example.cropscan.ui.components.rememberCropScanHaptics
 import com.example.cropscan.ui.components.rememberGalleryPicker
 import com.example.cropscan.ui.theme.CropScanSpacing
 import com.example.cropscan.ui.theme.CropScanTheme
@@ -249,13 +251,14 @@ fun ScanScreen(
     modifier: Modifier = Modifier
 ) {
     val reduceMotion = CropScanTheme.reduceMotion
+    val haptics = rememberCropScanHaptics()
     val shutterInteraction = remember { MutableInteractionSource() }
     val captureLabel = stringResource(R.string.scan)
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Black,
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
+        snackbarHost = { CropScanSnackbarHost(hostState = snackbarHostState) }
     ) { innerPadding ->
         Box(
             modifier = Modifier
@@ -378,15 +381,17 @@ fun ScanScreen(
                                 indication = null,
                                 enabled = !uiState.isCapturing,
                                 role = Role.Button,
-                                onClick = onCaptureClick
+                                onClick = {
+                                    haptics.confirm()
+                                    onCaptureClick()
+                                }
                             ),
                         contentAlignment = Alignment.Center
                     ) {
                         if (uiState.isCapturing) {
-                            CircularProgressIndicator(
+                            ExpressiveShapeLoadingIndicator(
                                 color = Color.White,
-                                modifier = Modifier.size(32.dp),
-                                strokeWidth = 3.dp
+                                modifier = Modifier.size(38.dp)
                             )
                         } else {
                             Box(

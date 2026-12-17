@@ -110,6 +110,15 @@ class HistoryViewModel(
         }
     }
 
+    fun deleteMultiple(ids: Set<Long>) {
+        if (ids.isEmpty()) return
+        pendingDeleteIds.update { it - ids }
+        viewModelScope.launch {
+            ids.forEach { scanRepository.deleteById(it) }
+            _events.tryEmit(HistoryEvent.ShowMessage("${ids.size} deleted"))
+        }
+    }
+
     fun refresh() {
         viewModelScope.launch {
             isRefreshing.value = true

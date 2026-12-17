@@ -1,13 +1,17 @@
 package com.example.cropscan.ui.screens.history
 
+import android.content.Intent
 import android.content.res.Configuration
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,11 +27,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.SearchOff
@@ -43,7 +48,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumTopAppBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SwipeToDismissBox
@@ -52,7 +56,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
@@ -70,6 +73,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -90,11 +94,17 @@ import com.airbnb.lottie.compose.rememberLottieComposition
 import com.example.cropscan.R
 import com.example.cropscan.data.local.ScanRecord
 import com.example.cropscan.ui.components.CropScanSearchPill
+import com.example.cropscan.ui.components.CropScanSnackbarHost
 import com.example.cropscan.ui.components.EmptyStateView
 import com.example.cropscan.ui.components.GeminiScanBadge
 import com.example.cropscan.ui.components.HistoryShimmerList
+import com.example.cropscan.ui.components.MetrolistPullToRefreshIndicator
+import com.example.cropscan.ui.components.SelectionTopBar
 import com.example.cropscan.ui.components.cropSharedElement
+import com.example.cropscan.ui.components.expressiveEntrance
+import com.example.cropscan.ui.components.fadingEdge
 import com.example.cropscan.ui.components.pressScale
+import com.example.cropscan.ui.components.rememberCropScanHaptics
 import com.example.cropscan.ui.theme.CropScanSpacing
 import com.example.cropscan.ui.theme.CropScanTheme
 import kotlinx.coroutines.launch
@@ -103,7 +113,8 @@ import kotlin.math.roundToInt
 
 private enum class HistoryFilter {
     ALL,
-    GEMINI_AI
+    GEMINI_AI,
+    HIGH_SEVERITY
 }
 
 @Composable
@@ -156,6 +167,7 @@ fun HistoryRoute(
         snackbarHostState = snackbarHostState,
         onRecordClick = onOpenRecord,
         onDeleteRecord = viewModel::deleteScan,
+        onDeleteSelected = viewModel::deleteMultiple,
         onClearHistory = viewModel::clearAll,
         onRefresh = viewModel::refresh,
         modifier = modifier
@@ -171,18 +183,29 @@ fun HistoryScreen(
     onDeleteRecord: (ScanRecord) -> Unit,
     onClearHistory: () -> Unit,
     onRefresh: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onDeleteSelected: (Set<Long>) -> Unit = {}
 ) {
     val composition by rememberLottieComposition(
         LottieCompositionSpec.RawRes(R.raw.empty_history)
     )
     val reduceMotion = CropScanTheme.reduceMotion
+    val haptics = rememberCropScanHaptics()
+    val context = LocalContext.current
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val pullToRefreshState = rememberPullToRefreshState()
 
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(HistoryFilter.ALL) }
     var showClearDialog by rememberSaveable { mutableStateOf(false) }
+    var showDeleteSelectedDialog by rememberSaveable { mutableStateOf(false) }
+    var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+
+    val inSelectionMode = selectedIds.isNotEmpty()
+
+    BackHandler(enabled = inSelectionMode) {
+        selectedIds = emptySet()
+    }
 
     val filteredRecords by remember(uiState.records, query, filter) {
         derivedStateOf {
@@ -191,6 +214,11 @@ fun HistoryScreen(
                 val matchesFilter = when (filter) {
                     HistoryFilter.ALL -> true
                     HistoryFilter.GEMINI_AI -> record.source == ScanRecord.SOURCE_GEMINI
+                    HistoryFilter.HIGH_SEVERITY -> {
+                        val lower = record.diseaseName.lowercase()
+                        !lower.contains("healthy") && !lower.contains("no disease") &&
+                            lower != "none" && record.confidence >= 75f
+                    }
                 }
                 val matchesQuery = q.isEmpty() ||
                     record.diseaseName.contains(q, ignoreCase = true) ||
@@ -206,32 +234,67 @@ fun HistoryScreen(
             .fillMaxSize()
             .nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        snackbarHost = { CropScanSnackbarHost(hostState = snackbarHostState) },
         topBar = {
-            MediumTopAppBar(
-                title = {
-                    Text(
-                        text = stringResource(R.string.history),
-                        style = MaterialTheme.typography.headlineMedium
-                    )
-                },
-                actions = {
-                    if (uiState.records.isNotEmpty()) {
-                        IconButton(onClick = { showClearDialog = true }) {
-                            Icon(
-                                imageVector = Icons.Rounded.DeleteSweep,
-                                contentDescription = stringResource(R.string.clear_history),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+            if (inSelectionMode) {
+                SelectionTopBar(
+                    selectedCount = selectedIds.size,
+                    onClearSelection = { selectedIds = emptySet() },
+                    onSelectAll = {
+                        haptics.tick()
+                        selectedIds = if (selectedIds.size == filteredRecords.size) {
+                            emptySet()
+                        } else {
+                            filteredRecords.map { it.id }.toSet()
                         }
-                    }
-                },
-                scrollBehavior = scrollBehavior,
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
+                    },
+                    onShareSelected = {
+                        val chosen = uiState.records.filter { it.id in selectedIds }
+                        if (chosen.isNotEmpty()) {
+                            val summary = buildString {
+                                appendLine("CropScan History Summary (${chosen.size} scans):")
+                                appendLine()
+                                chosen.forEachIndexed { idx, rec ->
+                                    appendLine("${idx + 1}. ${rec.cropType} — ${rec.diseaseName} (${rec.confidence.roundToInt()}%) • ${rec.date}")
+                                }
+                            }
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                putExtra(Intent.EXTRA_TEXT, summary)
+                                putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.share_subject))
+                                type = "text/plain"
+                            }
+                            context.startActivity(Intent.createChooser(intent, null))
+                            selectedIds = emptySet()
+                        }
+                    },
+                    onDeleteSelected = { showDeleteSelectedDialog = true }
                 )
-            )
+            } else {
+                MediumTopAppBar(
+                    title = {
+                        Text(
+                            text = stringResource(R.string.history),
+                            style = MaterialTheme.typography.headlineMedium
+                        )
+                    },
+                    actions = {
+                        if (uiState.records.isNotEmpty()) {
+                            IconButton(onClick = { showClearDialog = true }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.DeleteSweep,
+                                    contentDescription = stringResource(R.string.clear_history),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    },
+                    scrollBehavior = scrollBehavior,
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
+                    )
+                )
+            }
         }
     ) { innerPadding ->
         PullToRefreshBox(
@@ -239,15 +302,11 @@ fun HistoryScreen(
             onRefresh = onRefresh,
             state = pullToRefreshState,
             indicator = {
-                if (uiState.isRefreshing || pullToRefreshState.distanceFraction > 0.01f) {
-                    PullToRefreshDefaults.Indicator(
-                        state = pullToRefreshState,
-                        isRefreshing = uiState.isRefreshing,
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.align(Alignment.TopCenter)
-                    )
-                }
+                MetrolistPullToRefreshIndicator(
+                    state = pullToRefreshState,
+                    isRefreshing = uiState.isRefreshing,
+                    modifier = Modifier.align(Alignment.TopCenter)
+                )
             },
             modifier = Modifier
                 .fillMaxSize()
@@ -268,11 +327,17 @@ fun HistoryScreen(
                             onQueryChange = { query = it },
                             placeholder = stringResource(R.string.search_history_hint)
                         )
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(CropScanSpacing.sm)) {
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(CropScanSpacing.sm),
+                            modifier = Modifier.fadingEdge(end = 16.dp)
+                        ) {
                             item(key = "filter_all") {
                                 FilterChip(
                                     selected = filter == HistoryFilter.ALL,
-                                    onClick = { filter = HistoryFilter.ALL },
+                                    onClick = {
+                                        haptics.tick()
+                                        filter = HistoryFilter.ALL
+                                    },
                                     label = { Text(stringResource(R.string.filter_all)) },
                                     shape = CircleShape,
                                     colors = FilterChipDefaults.filterChipColors(
@@ -287,6 +352,7 @@ fun HistoryScreen(
                                 FilterChip(
                                     selected = filter == HistoryFilter.GEMINI_AI,
                                     onClick = {
+                                        haptics.tick()
                                         filter = if (filter == HistoryFilter.GEMINI_AI) {
                                             HistoryFilter.ALL
                                         } else {
@@ -294,6 +360,27 @@ fun HistoryScreen(
                                         }
                                     },
                                     label = { Text(stringResource(R.string.gemini_scan_badge)) },
+                                    shape = CircleShape,
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                    ),
+                                    border = null
+                                )
+                            }
+                            item(key = "filter_high_sev") {
+                                FilterChip(
+                                    selected = filter == HistoryFilter.HIGH_SEVERITY,
+                                    onClick = {
+                                        haptics.tick()
+                                        filter = if (filter == HistoryFilter.HIGH_SEVERITY) {
+                                            HistoryFilter.ALL
+                                        } else {
+                                            HistoryFilter.HIGH_SEVERITY
+                                        }
+                                    },
+                                    label = { Text(stringResource(R.string.filter_high_severity)) },
                                     shape = CircleShape,
                                     colors = FilterChipDefaults.filterChipColors(
                                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -373,16 +460,19 @@ fun HistoryScreen(
                         else -> LazyColumn(
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(
-                                horizontal = CropScanSpacing.lg,
-                                vertical = CropScanSpacing.sm
+                                start = CropScanSpacing.lg,
+                                end = CropScanSpacing.lg,
+                                top = CropScanSpacing.sm,
+                                bottom = 96.dp
                             ),
                             verticalArrangement = Arrangement.spacedBy(CropScanSpacing.md)
                         ) {
-                            items(
+                            itemsIndexed(
                                 items = filteredRecords,
-                                key = { it.id },
-                                contentType = { "history_record" }
-                            ) { record ->
+                                key = { _, item -> item.id },
+                                contentType = { _, _ -> "history_record" }
+                            ) { index, record ->
+                                val isSelected = record.id in selectedIds
                                 val dismissState = rememberSwipeToDismissBoxState()
                                 val currentOnDelete by rememberUpdatedState(onDeleteRecord)
 
@@ -395,6 +485,7 @@ fun HistoryScreen(
                                             if (value == SwipeToDismissBoxValue.StartToEnd ||
                                                 value == SwipeToDismissBoxValue.EndToStart
                                             ) {
+                                                haptics.reject()
                                                 currentOnDelete(record)
                                             }
                                         }
@@ -402,7 +493,11 @@ fun HistoryScreen(
 
                                 SwipeToDismissBox(
                                     state = dismissState,
-                                    modifier = Modifier.animateItem(),
+                                    enableDismissFromStartToEnd = !inSelectionMode,
+                                    enableDismissFromEndToStart = !inSelectionMode,
+                                    modifier = Modifier
+                                        .animateItem()
+                                        .expressiveEntrance(index),
                                     backgroundContent = {
                                         val alignment = if (dismissState.dismissDirection == SwipeToDismissBoxValue.StartToEnd) {
                                             Alignment.CenterStart
@@ -427,7 +522,27 @@ fun HistoryScreen(
                                 ) {
                                     HistoryScanCard(
                                         record = record,
-                                        onClick = { onRecordClick(record) }
+                                        selected = isSelected,
+                                        onClick = {
+                                            if (inSelectionMode) {
+                                                haptics.tick()
+                                                selectedIds = if (isSelected) {
+                                                    selectedIds - record.id
+                                                } else {
+                                                    selectedIds + record.id
+                                                }
+                                            } else {
+                                                onRecordClick(record)
+                                            }
+                                        },
+                                        onLongClick = {
+                                            haptics.longPress()
+                                            selectedIds = if (isSelected) {
+                                                selectedIds - record.id
+                                            } else {
+                                                selectedIds + record.id
+                                            }
+                                        }
                                     )
                                 }
                             }
@@ -447,6 +562,7 @@ fun HistoryScreen(
                 TextButton(
                     onClick = {
                         showClearDialog = false
+                        haptics.reject()
                         onClearHistory()
                     }
                 ) {
@@ -463,12 +579,45 @@ fun HistoryScreen(
             }
         )
     }
+
+    if (showDeleteSelectedDialog) {
+        val count = selectedIds.size
+        AlertDialog(
+            onDismissRequest = { showDeleteSelectedDialog = false },
+            title = { Text(stringResource(R.string.delete_selected_title)) },
+            text = { Text(stringResource(R.string.delete_selected_body, count)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteSelectedDialog = false
+                        haptics.reject()
+                        val toDelete = selectedIds
+                        selectedIds = emptySet()
+                        onDeleteSelected(toDelete)
+                    }
+                ) {
+                    Text(
+                        text = stringResource(R.string.deleted),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteSelectedDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun HistoryScanCard(
     record: ScanRecord,
-    onClick: () -> Unit
+    selected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
 ) {
     val context = LocalContext.current
     val interactionSource = remember { MutableInteractionSource() }
@@ -479,35 +628,62 @@ private fun HistoryScanCard(
             .crossfade(false)
             .build()
     }
+    val containerColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        label = "history_card_sel"
+    )
 
     Card(
         shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        colors = CardDefaults.cardColors(containerColor = containerColor),
         modifier = Modifier
             .fillMaxWidth()
             .pressScale(interactionSource = interactionSource)
             .semantics(mergeDescendants = true) {}
-            .clickable(
+            .combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,
-                onClick = onClick
+                onClick = onClick,
+                onLongClick = onLongClick
             )
     ) {
         Row(
             modifier = Modifier.padding(CropScanSpacing.md),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            AsyncImage(
-                model = imageRequest,
-                contentDescription = record.diseaseName,
-                placeholder = painterResource(R.drawable.ic_leaf_magnifier),
-                error = painterResource(R.drawable.ic_leaf_magnifier),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(72.dp)
-                    .cropSharedElement("scan_image_${record.id}")
-                    .clip(MaterialTheme.shapes.small)
-            )
+            Box(contentAlignment = Alignment.Center) {
+                AsyncImage(
+                    model = imageRequest,
+                    contentDescription = record.diseaseName,
+                    placeholder = painterResource(R.drawable.ic_leaf_magnifier),
+                    error = painterResource(R.drawable.ic_leaf_magnifier),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(72.dp)
+                        .cropSharedElement("scan_image_${record.id}")
+                        .clip(MaterialTheme.shapes.small)
+                )
+                if (selected) {
+                    Box(
+                        modifier = Modifier
+                            .size(72.dp)
+                            .clip(MaterialTheme.shapes.small)
+                            .background(Color.Black.copy(alpha = 0.36f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CheckCircle,
+                            contentDescription = "Selected",
+                            tint = Color.White,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+                }
+            }
             Spacer(modifier = Modifier.width(CropScanSpacing.md))
             Column(modifier = Modifier.weight(1f)) {
                 Row(

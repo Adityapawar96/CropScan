@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -35,6 +36,8 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Spa
+import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -50,7 +53,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -86,15 +88,20 @@ import com.example.cropscan.data.model.WeatherData
 import com.example.cropscan.ui.components.GeminiChatbotLogo
 import com.example.cropscan.ui.components.GeminiScanBadge
 import com.example.cropscan.ui.components.HealthBreakdownChart
+import com.example.cropscan.ui.components.MetrolistPullToRefreshIndicator
 import com.example.cropscan.ui.components.OfflineBanner
 import com.example.cropscan.ui.components.ProfileAvatar
 import com.example.cropscan.ui.components.WeatherShimmerPlaceholder
 import com.example.cropscan.ui.components.cropSharedElement
+import com.example.cropscan.ui.components.expressiveEntrance
+import com.example.cropscan.ui.components.fadingEdge
 import com.example.cropscan.ui.components.localizedPlantName
 import com.example.cropscan.ui.components.pressScale
+import com.example.cropscan.ui.components.rememberCropScanHaptics
 import com.example.cropscan.ui.components.weatherIconRes
 import com.example.cropscan.ui.theme.CropScanSpacing
 import com.example.cropscan.ui.theme.CropScanTheme
+import com.example.cropscan.ui.theme.ScallopedBadgeShape
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
@@ -168,6 +175,7 @@ fun HomeScreen(
     modifier: Modifier = Modifier
 ) {
     val extended = CropScanTheme.extendedColors
+    val haptics = rememberCropScanHaptics()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val pullToRefreshState = rememberPullToRefreshState()
     val plantRows by remember(uiState.plants) {
@@ -182,7 +190,10 @@ fun HomeScreen(
         containerColor = MaterialTheme.colorScheme.background,
         floatingActionButton = {
             FloatingActionButton(
-                onClick = onOpenGeminiChat,
+                onClick = {
+                    haptics.tick()
+                    onOpenGeminiChat()
+                },
                 interactionSource = fabInteraction,
                 shape = RoundedCornerShape(20.dp),
                 containerColor = MaterialTheme.colorScheme.primary,
@@ -216,7 +227,10 @@ fun HomeScreen(
                             .padding(end = CropScanSpacing.sm)
                             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                             .clip(CircleShape)
-                            .clickable(onClick = onOpenProfile),
+                            .clickable {
+                                haptics.tick()
+                                onOpenProfile()
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         ProfileAvatar(
@@ -239,15 +253,11 @@ fun HomeScreen(
             onRefresh = onRefresh,
             state = pullToRefreshState,
             indicator = {
-                if (uiState.isRefreshing || pullToRefreshState.distanceFraction > 0.01f) {
-                    PullToRefreshDefaults.Indicator(
-                        state = pullToRefreshState,
-                        isRefreshing = uiState.isRefreshing,
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.align(Alignment.TopCenter)
-                    )
-                }
+                MetrolistPullToRefreshIndicator(
+                    state = pullToRefreshState,
+                    isRefreshing = uiState.isRefreshing,
+                    modifier = Modifier.align(Alignment.TopCenter)
+                )
             },
             modifier = Modifier
                 .fillMaxSize()
@@ -260,7 +270,7 @@ fun HomeScreen(
                     start = CropScanSpacing.lg,
                     end = CropScanSpacing.lg,
                     top = CropScanSpacing.xs,
-                    bottom = 96.dp
+                    bottom = 104.dp
                 ),
                 verticalArrangement = Arrangement.spacedBy(CropScanSpacing.md)
             ) {
@@ -271,7 +281,10 @@ fun HomeScreen(
                 item(key = "scan_banner", contentType = "scan_banner") {
                     val bannerInteraction = remember { MutableInteractionSource() }
                     Card(
-                        onClick = onScanBannerClick,
+                        onClick = {
+                            haptics.tick()
+                            onScanBannerClick()
+                        },
                         interactionSource = bannerInteraction,
                         shape = MaterialTheme.shapes.large,
                         colors = CardDefaults.cardColors(
@@ -320,7 +333,10 @@ fun HomeScreen(
                 item(key = "weather_card", contentType = "weather") {
                     WeatherInsightsCard(
                         weatherState = uiState.weather,
-                        onRefresh = onRefreshWeather,
+                        onRefresh = {
+                            haptics.tick()
+                            onRefreshWeather()
+                        },
                         onRequestLocation = onRequestLocation
                     )
                 }
@@ -372,7 +388,8 @@ fun HomeScreen(
 
                     item(key = "recent_row", contentType = "recent_row") {
                         LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(CropScanSpacing.md)
+                            horizontalArrangement = Arrangement.spacedBy(CropScanSpacing.md),
+                            modifier = Modifier.fadingEdge(end = 24.dp)
                         ) {
                             items(
                                 items = uiState.recentScans,
@@ -399,19 +416,24 @@ fun HomeScreen(
                     )
                 }
 
-                items(
+                itemsIndexed(
                     items = plantRows,
-                    key = { row -> row.joinToString("_") { it.name } },
-                    contentType = { "plant_row" }
-                ) { row ->
+                    key = { _, row -> row.joinToString("_") { it.name } },
+                    contentType = { _, _ -> "plant_row" }
+                ) { rowIndex, row ->
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .expressiveEntrance(rowIndex),
                         horizontalArrangement = Arrangement.spacedBy(CropScanSpacing.md)
                     ) {
                         row.forEach { plant ->
                             PlantGridTile(
                                 plant = plant,
-                                onClick = { onPlantClick(plant) },
+                                onClick = {
+                                    haptics.tick()
+                                    onPlantClick(plant)
+                                },
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -432,6 +454,7 @@ private fun WeatherInsightsCard(
     onRequestLocation: () -> Unit
 ) {
     val reduceMotion = CropScanTheme.reduceMotion
+    val extended = CropScanTheme.extendedColors
 
     Card(
         shape = MaterialTheme.shapes.large,
@@ -508,6 +531,13 @@ private fun WeatherInsightsCard(
                     }
 
                     is WeatherUiState.Success -> {
+                        val wetAhead = remember(state.data.forecast) {
+                            state.data.forecast.take(3).any { day ->
+                                day.weatherCode in 51..67 ||
+                                    day.weatherCode in 80..82 ||
+                                    day.weatherCode in 95..99
+                            }
+                        }
                         Column {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
@@ -522,9 +552,39 @@ private fun WeatherInsightsCard(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
+                            Spacer(modifier = Modifier.height(CropScanSpacing.sm))
+                            Surface(
+                                shape = CircleShape,
+                                color = if (wetAhead) extended.severityMediumContainer else extended.severityLowContainer
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = CropScanSpacing.md, vertical = 6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (wetAhead) Icons.Rounded.WaterDrop else Icons.Rounded.Spa,
+                                        contentDescription = null,
+                                        tint = if (wetAhead) extended.onSeverityMediumContainer else extended.onSeverityLowContainer,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = if (wetAhead) {
+                                            stringResource(R.string.weather_risk_high)
+                                        } else {
+                                            stringResource(R.string.weather_risk_low)
+                                        },
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (wetAhead) extended.onSeverityMediumContainer else extended.onSeverityLowContainer
+                                    )
+                                }
+                            }
                             if (state.data.forecast.isNotEmpty()) {
                                 Spacer(modifier = Modifier.height(CropScanSpacing.md))
-                                LazyRow(horizontalArrangement = Arrangement.spacedBy(CropScanSpacing.lg)) {
+                                LazyRow(
+                                    horizontalArrangement = Arrangement.spacedBy(CropScanSpacing.lg),
+                                    modifier = Modifier.fadingEdge(end = 20.dp)
+                                ) {
                                     items(state.data.forecast, key = { it.date }) { day ->
                                         ForecastItem(day = day)
                                     }
@@ -701,15 +761,15 @@ private fun PlantGridTile(
             verticalArrangement = Arrangement.Center
         ) {
             Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
-                modifier = Modifier.size(64.dp)
+                shape = remember { ScallopedBadgeShape(lobes = 8, depthFraction = 0.09f) },
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
+                modifier = Modifier.size(66.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Image(
                         painter = painterResource(id = plant.iconRes),
                         contentDescription = plant.name,
-                        modifier = Modifier.size(40.dp)
+                        modifier = Modifier.size(38.dp)
                     )
                 }
             }

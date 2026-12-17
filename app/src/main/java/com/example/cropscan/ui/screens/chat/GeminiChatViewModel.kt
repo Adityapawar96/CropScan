@@ -39,10 +39,21 @@ class GeminiChatViewModel(
 ) : ViewModel() {
 
     private var nextId = 1L
+    private var appliedInitialPrompt: String? = null
     private val _uiState = MutableStateFlow(
         GeminiChatUiState(remainingDailyScans = geminiAnalyzer.getRemainingDailyQuota())
     )
     val uiState: StateFlow<GeminiChatUiState> = _uiState.asStateFlow()
+
+    fun applyInitialPrompt(prompt: String?) {
+        val clean = prompt?.trim().orEmpty()
+        if (clean.isNotEmpty() && clean != appliedInitialPrompt) {
+            appliedInitialPrompt = clean
+            if (_uiState.value.inputText.isBlank()) {
+                _uiState.update { it.copy(inputText = clean) }
+            }
+        }
+    }
 
     fun refreshQuota() {
         _uiState.update {
